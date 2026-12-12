@@ -114,24 +114,18 @@ function textOf(content: EnhanceReply["content"]): string {
 }
 
 /**
- * Names the ending of an enhancement attempt. The caller's `failure` verdict outranks whatever the
- * reply carries: on a timeout or a cancel the request never completed, so its stop reason describes
- * a dead attempt rather than a model verdict. Otherwise an `aborted` stop reason is a cancel, any
- * other non-`stop` reason is a named failure, and an empty cleaned reply is the empty-response
- * failure; only a reply with prompt text applies.
+ * Names the ending of an enhancement attempt. A caller-reported `failure` reason — a rejected model
+ * call's cleaned message, or "error" when it had none — outranks whatever the reply carries: the
+ * request never completed, so its stop reason describes a dead attempt rather than a model verdict.
+ * (Timeout and cancel are not caller verdicts any more: both settle the request themselves, before a
+ * reply can land, and pi-ai 1.10.0 only ever reports an `aborted` stop reason for the caller's own
+ * abort signal — which those same paths answer — so there is no aborted-reason branch to keep.)
+ * Any other non-`stop` stop reason is a named failure, and an empty cleaned reply is the
+ * empty-response failure; only a reply with prompt text applies.
  */
-export function outcome(
-	reply: EnhanceReply | undefined,
-	draft: string,
-	failure: "timeout" | "cancelled" | "error" | undefined,
-): Outcome {
-	if (failure === "timeout") return { type: "skip", message: "Prompt enhancement timed out" };
-	if (failure === "cancelled") return { type: "skip", message: "Prompt enhancement cancelled" };
+export function outcome(reply: EnhanceReply | undefined, draft: string, failure: string | undefined): Outcome {
+	if (failure !== undefined) return { type: "skip", message: `Prompt enhancement failed (${failure})` };
 	const stopReason = reply?.stopReason;
-	// The reply that triggered the error keeps its own reason in the message; when none came back
-	// the fallback is the failure kind itself.
-	if (failure === "error") return { type: "skip", message: `Prompt enhancement failed (${stopReason ?? "error"})` };
-	if (stopReason === "aborted") return { type: "skip", message: "Prompt enhancement cancelled" };
 	if (stopReason !== undefined && stopReason !== "stop")
 		return { type: "skip", message: `Prompt enhancement failed (${stopReason})` };
 	// A missing reply with no failure is a caller bug, but reporting it as an empty response keeps

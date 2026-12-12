@@ -96,6 +96,19 @@ function workflowKey(id: string | undefined): string | undefined {
 }
 
 /**
+ * The reason a failure toast names for a rejected model call: its message with control and format
+ * characters stripped (cleanName's rule, so a hostile message cannot break the single-line layout),
+ * capped because provider errors run to hundreds of characters and the toast must stay readable, and
+ * "error" when the rejection carries no usable message at all.
+ */
+function enhanceFailureReason(error: unknown): string {
+	// pi-lens-ignore: no-unknown-parameters — a caught rejection is decoded right here (instanceof Error), never left unparsed.
+	const message = error instanceof Error ? cleanName(error.message) : "";
+	if (message.length === 0) return "error";
+	return message.length > 120 ? `${message.slice(0, 120)}…` : message;
+}
+
+/**
  * Applies freshly persisted global `piPrism.attention` keys onto a reloaded `Config`.
  * pi's `getSettings()` snapshot does not re-read `settings.json` after extension writes; merging disk values for
  * keys not overridden by project `.pi/settings.json` keeps reloads consistent without clobbering project overrides.
@@ -270,7 +283,9 @@ export default function prism(
 
 	/** The model a request goes to: the configured ref resolved over the catalogue, else pi's current model. */
 	const enhanceModelOf = (c: ExtensionContext): EnhanceModel | undefined => {
-		const ref = cfg.enhance.model;
+		// loadConfig accepts any string, so a whitespace-only ref would split into no model and warn;
+		// it is an unset ref like the empty one, meaning the current session model without a warning.
+		const ref = cfg.enhance.model.trim();
 		const providers = c.modelRegistry.getAll().map((m) => m.provider);
 		const picked = ref.length > 0 ? splitModelRef(ref, providers) : undefined;
 		const found = picked !== undefined ? c.modelRegistry.find(picked.provider, picked.id) : undefined;
@@ -346,21 +361,29 @@ export default function prism(
 		stopEnhTick();
 		enhTick = timers.setInterval(showProgress, 200);
 		stopEnhTimeout();
-		// The timeout only aborts and marks; the settling path below owns every notification.
-		let timedOut = false;
+		// The timeout settles the request unconditionally: a provider whose promise never resolves after
+		// an abort must not leave the line frozen forever. The controller-identity guard makes any reply
+		// that still arrives — and any second Alt+E pressed meanwhile — land on an already-finished flow,
+		// so a late reply is ignored and the next press starts a fresh request.
 		enhTimeout = timers.setTimeout(() => {
 			enhTimeout = undefined;
-			timedOut = true;
+			if (enh.controller !== controller) return;
 			controller.abort();
+			stopEnhTick();
+			stopEnhTimeout();
+			c.ui.setWidget(ENHANCE_WIDGET_KEY, undefined);
+			finish(enh);
+			c.ui.notify("Prompt enhancement timed out", "warning");
 		}, ENHANCE_TIMEOUT_MS);
 		let reply: EnhanceReply | undefined;
-		let failed = false;
+		let failure: string | undefined;
 		try {
 			reply = await enhanceIO.stream(c, model, systemPrompt, userText, { reasoning, signal: controller.signal });
-		} catch {
-			failed = true;
+		} catch (error) {
+			failure = enhanceFailureReason(error);
 		}
-		// A cancelled or replaced request owns nothing any more: its late reply lands nowhere, silently.
+		// A cancelled, replaced or timed-out request owns nothing any more: its late reply lands nowhere,
+		// silently.
 		if (enh.controller !== controller) return;
 		stopEnhTick();
 		stopEnhTimeout();
@@ -373,7 +396,7 @@ export default function prism(
 			c.ui.notify("Prompt not applied (draft changed)", "warning");
 			return;
 		}
-		const verdict = outcome(reply, draft, timedOut ? "timeout" : failed ? "error" : undefined);
+		const verdict = outcome(reply, draft, failure);
 		if (verdict.type === "skip") {
 			c.ui.notify(verdict.message, "warning");
 			return;

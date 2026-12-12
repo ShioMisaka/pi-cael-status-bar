@@ -11,6 +11,9 @@
 ### Fixed
 
 - An enhancement is no longer refused with `Prompt not applied (draft changed)` when only the branch tip moved mid-request (the agent settling, a compaction, `/tree` navigation): only a changed draft or session drops the write-back now.
+- The 60 s enhancement timeout settles the request itself — aborting it, clearing the progress line and reporting `Prompt enhancement timed out` even when the provider's reply never arrives after the abort — instead of leaving a frozen line.
+- A rejected model call names its message (`Prompt enhancement failed (<message>)`, cleaned and capped) instead of a bare `(error)`; a message-less rejection keeps the fallback.
+- A whitespace-only `piPrism.enhance.model` counts as unset: the current session model, without the not-found warning.
 
 ## [0.5.0] - 2026-12-12
 

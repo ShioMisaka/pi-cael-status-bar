@@ -56,12 +56,9 @@ test("enhance: progressLine and doneLine format the elapsed time, the cancel key
 test("enhance: outcome applies a cleaned reply and names every other ending", () => {
 	const fenced = { stopReason: "stop", content: [{ type: "text", text: "```\nBetter\n```" }] };
 	assert.deepEqual(outcome(fenced, "d", undefined), { type: "apply", text: "Better" });
-	assert.deepEqual(outcome({ stopReason: "aborted", content: [] }, "d", undefined), {
-		type: "skip",
-		message: "Prompt enhancement cancelled",
-	});
-	// A caller-reported failure outranks whatever the dead reply still carries.
-	assert.deepEqual(outcome(fenced, "d", "timeout"), { type: "skip", message: "Prompt enhancement timed out" });
+	// A caller-reported failure reason — a rejected call's cleaned message — outranks whatever the dead
+	// reply still carries: the request never completed, so its own verdict is not a model verdict.
+	assert.deepEqual(outcome(fenced, "d", "boom"), { type: "skip", message: "Prompt enhancement failed (boom)" });
 	assert.deepEqual(outcome({ stopReason: "error", content: [] }, "d", undefined), {
 		type: "skip",
 		message: "Prompt enhancement failed (error)",
@@ -70,7 +67,7 @@ test("enhance: outcome applies a cleaned reply and names every other ending", ()
 		type: "skip",
 		message: "Prompt enhancement failed (empty response)",
 	});
-	// No reply at all, but the caller reports an error: the reason falls back to "error".
+	// A rejection with no usable message still names a reason: the caller passes the fallback itself.
 	assert.deepEqual(outcome(undefined, "d", "error"), { type: "skip", message: "Prompt enhancement failed (error)" });
 });
 

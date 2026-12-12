@@ -199,6 +199,41 @@ test("enhance: a request that runs past 60 s is aborted and reported", async () 
 	assert.equal(call!.options.signal.aborted, true);
 	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement timed out", "warning"]);
 	assert.deepEqual(h.editorWrites, []);
+	// The timeout settled the flow itself, so the line and its tick are gone before the reply lands.
+	assert.equal(h.widgets.has("pi-prism-enhance"), false);
+	assert.ok(![...h.intervals.values()].some((i) => i.ms === 200));
+});
+
+test("enhance: a provider whose promise never settles still loses the line at 60 s and Alt+E starts over", async (t: TestContext) => {
+	t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+	const h = primed();
+	// The provider ignores the abort entirely: the promise never resolves, so the settle path never runs.
+	h.replyEnhance(() => new Promise<EnhanceReply>(() => {}));
+	const stranded = h.press("alt+e");
+	h.flushTimeouts();
+	// The timeout settles the request on its own: no line, no tick, the timeout named in a warning.
+	assert.equal(h.widgets.has("pi-prism-enhance"), false);
+	assert.ok(![...h.intervals.values()].some((i) => i.ms === 200));
+	assert.ok(![...h.timeouts.values()].some((timer) => timer.ms === 60_000));
+	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement timed out", "warning"]);
+	assert.deepEqual(h.editorWrites, []);
+	// The flow is idle again, so the next Alt+E starts a fresh request instead of cancelling nothing.
+	h.replyEnhance(() => ({ stopReason: "stop", content: [{ type: "text", text: "SECOND" }] }));
+	await h.press("alt+e");
+	assert.equal(h.enhanceCalls.length, 2);
+	assert.deepEqual(h.editorWrites, ["SECOND"]);
+	assert.deepEqual(h.toasts.at(-1), ["Prompt enhanced (0.0s)", "info"]);
+	// The first request's promise never settles — that is the fixture, not a leak.
+	void stranded;
+});
+
+test("enhance: a rejected model call names its cleaned message in the failure toast", async () => {
+	const h = primed();
+	// A newline inside a provider error must not survive into a single-line toast.
+	h.replyEnhance(() => Promise.reject(new Error("provider 401: bad\nrequest")));
+	await h.press("alt+e");
+	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement failed (provider 401: badrequest)", "warning"]);
+	assert.deepEqual(h.editorWrites, []);
 });
 
 test("enhance: other failures leave the editor alone", async () => {
@@ -207,8 +242,8 @@ test("enhance: other failures leave the editor alone", async () => {
 	await h.press("alt+e");
 	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement failed (error)", "warning"]);
 	assert.deepEqual(h.editorWrites, []);
-	// A rejected stream call counts as an error with no reply to name a reason from.
-	h.replyEnhance(() => Promise.reject(new Error("network down")));
+	// A rejection that is not an Error carries no message either: the fallback reason stands.
+	h.replyEnhance(() => Promise.reject("hard failure"));
 	await h.press("alt+e");
 	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement failed (error)", "warning"]);
 	assert.deepEqual(h.editorWrites, []);
@@ -296,6 +331,11 @@ test("enhance: a configured model resolves by the longest provider prefix and an
 	assert.equal(unknown.enhanceCalls[0]!.model.id, "m");
 	assert.deepEqual(unknown.toasts[0], ['Enhance model "nope/x" not found; using the current model', "warning"]);
 	assert.deepEqual(unknown.toasts.at(-1), ["Prompt enhanced (0.0s)", "info"]);
+	// A whitespace-only ref is unset: the current model, and no not-found warning at all.
+	const blank = primed(() => ({ piPrism: { enhance: { model: "   " } } }));
+	await blank.press("alt+e");
+	assert.equal(blank.enhanceCalls[0]!.model.id, "m");
+	assert.deepEqual(blank.toasts, [["Prompt enhanced (0.0s)", "info"]]);
 });
 
 test("enhance: thinking defaults to the model's lowest level and follows piPrism.enhance.thinking", async () => {
