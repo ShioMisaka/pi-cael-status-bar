@@ -76,3 +76,14 @@ test("enhance: turnChars sums the message lengths", () => {
 		5,
 	);
 });
+
+test("enhance: recentTurns drops a turn whose user or assistant half is blank", () => {
+	// A one-sided turn would send the model an empty half, so the pair is dropped whole.
+	assert.deepEqual(recentTurns([u("q1"), a("  ")], { draft: "", maxTurns: 10, maxChars: 10000 }), []);
+	assert.deepEqual(recentTurns([u("  "), a("a1")], { draft: "", maxTurns: 10, maxChars: 10000 }), []);
+	// A blank pair does not stop the walk: the older complete turn still travels.
+	assert.deepEqual(recentTurns([u("q1"), a("a1"), u("  "), a("  ")], { draft: "", maxTurns: 10, maxChars: 10000 }), [
+		{ role: "user", content: "q1" },
+		{ role: "assistant", content: "a1" },
+	]);
+});

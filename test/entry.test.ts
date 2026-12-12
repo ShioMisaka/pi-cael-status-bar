@@ -226,7 +226,7 @@ test("wiring: /prism reload re-reads settings; unknown arguments print usage; no
 	await h.prism()("on", h.ctx);
 	assert.ok(h.footer());
 	await h.prism()("bogus", h.ctx);
-	assert.deepEqual(h.toasts.at(-1), ["Usage: /prism [on|off|reload|attention ...]", "info"]);
+	assert.deepEqual(h.toasts.at(-1), ["Usage: /prism [on|off|reload|attention ...|enhance [status]]", "info"]);
 	h.ctx.mode = "rpc";
 	await h.prism()("", h.ctx);
 	assert.deepEqual(h.toasts.at(-1), ["piPrism requires terminal mode", "info"]);

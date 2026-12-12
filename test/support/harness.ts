@@ -3,17 +3,31 @@ import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
 import prism from "../../index.ts";
 import type { AttentionIO, AttentionPatch, PersistResult, SoundKind } from "../../src/attention/index.ts";
+import type { BranchEntryLike, EnhanceIO, EnhanceModel, EnhanceReply } from "../../src/enhance/index.ts";
 import type { GitRunner } from "../../src/git.ts";
 import type { EntryLike } from "../../src/session.ts";
 import type { ReasoningCapable, ThinkingLevel } from "../../src/thinking.ts";
 import type { TimerHandle, Timers } from "../../src/timers.ts";
 import { plain, T } from "./theme.ts";
 
+/** One enhancement model call as the flow made it, so tests can assert on the request and script the reply. */
+export interface EnhanceCall {
+	model: EnhanceModel;
+	systemPrompt: string;
+	userText: string;
+	options: { reasoning: ThinkingLevel | undefined; signal: AbortSignal };
+}
+
 /** Drives the entry the way pi does: registered handlers fire by name against a fake context, timers are manual, git is scripted. */
-export function harness(settings: () => unknown = () => ({}), options: { branch?: string | null } = {}) {
+export function harness(
+	settings: () => unknown = () => ({}),
+	options: { branch?: string | null } = {},
+	enhanceIO?: EnhanceIO,
+) {
 	const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
 	const bus = new Map<string, ((data: unknown) => void)[]>();
 	const commands = new Map<string, { handler: (args: string, ctx: unknown) => Promise<void> }>();
+	const shortcuts = new Map<string, { description?: string; handler: (ctx: unknown) => Promise<void> | void }>();
 	const intervals = new Map<TimerHandle, { fn: () => void; ms: number }>();
 	const timeouts = new Map<TimerHandle, { fn: () => void; ms: number }>();
 	const renders = { n: 0 };
@@ -25,7 +39,12 @@ export function harness(settings: () => unknown = () => ({}), options: { branch?
 	let projectAttention: AttentionPatch | undefined;
 	let nextPersistResult: PersistResult | undefined;
 	let sessionName: string | undefined;
-	const session = { id: "s1", leaf: null as string | null, entries: [] as EntryLike[] };
+	const session = {
+		id: "s1",
+		leaf: null as string | null,
+		entries: [] as EntryLike[],
+		branch: [] as BranchEntryLike[],
+	};
 	type Footer = { render(width: number): string[]; dispose(): void };
 	let footer: Footer | undefined;
 	const tui = {
@@ -83,12 +102,34 @@ export function harness(settings: () => unknown = () => ({}), options: { branch?
 		readProject: () => projectAttention,
 	};
 	const customCalls: { options: unknown; component: unknown }[] = [];
+	// The enhancement flow's fake I/O: every stream call is recorded and the reply is scripted, so a test
+	// can hold a request in flight, resolve it late, or never at all. A custom `enhanceIO` argument bypasses
+	// this fake (and its recorded calls) entirely, for tests that need a different boundary.
+	const enhanceCalls: EnhanceCall[] = [];
+	let scriptedReply: (call: EnhanceCall) => EnhanceReply | Promise<EnhanceReply> = () => ({
+		stopReason: "stop",
+		content: [{ type: "text", text: "ENHANCED" }],
+	});
+	let promptFile: string | undefined;
+	let models: EnhanceModel[] = [];
+	const fakeEnhanceIO: EnhanceIO = {
+		stream: async (_ctx, model, systemPrompt, userText, options) => {
+			const call: EnhanceCall = { model, systemPrompt, userText, options };
+			enhanceCalls.push(call);
+			return await scriptedReply(call);
+		},
+		readPromptFile: (_path) => promptFile,
+	};
+	let editor = "";
+	const editorWrites: string[] = [];
+	const widgets = new Map<string, unknown>();
+	const widgetOptions: Record<string, unknown> = {};
 	const ctx = {
 		mode: "tui",
 		cwd: "/home/me/.pi",
 		/** The agent's abort signal, as pi hands it to handlers: a run that was Esc'd has it aborted. */
 		signal: { aborted: false },
-		model: undefined as (ReasoningCapable & { id?: string; name?: string }) | undefined,
+		model: undefined as (ReasoningCapable & { provider?: string; id?: string; name?: string }) | undefined,
 		thinkingLevel: undefined as ThinkingLevel | undefined,
 		getContextUsage: (): { tokens: number; contextWindow: number; percent: number | null } => ({
 			tokens: 0,
@@ -99,7 +140,13 @@ export function harness(settings: () => unknown = () => ({}), options: { branch?
 			getSessionId: () => session.id,
 			getLeafId: () => session.leaf,
 			getEntries: () => session.entries,
+			getBranch: () => session.branch,
 			getHeader: () => undefined,
+		},
+		modelRegistry: {
+			getAll: (): EnhanceModel[] => models,
+			find: (provider: string, modelId: string): EnhanceModel | undefined =>
+				models.find((m) => m.provider === provider && m.id === modelId),
 		},
 		ui: {
 			setFooter: (
@@ -130,6 +177,18 @@ export function harness(settings: () => unknown = () => ({}), options: { branch?
 				// pi's contract: the factory gets (tui, theme, keybindings, done) and yields the component.
 				customCalls.push({ options, component: await factory(tui, T, {}, () => {}) });
 			},
+			getEditorText: () => editor,
+			setEditorText: (text: string) => {
+				editor = text;
+				// Only the flow's own writes are recorded; `setEditor` below stands for the user typing.
+				editorWrites.push(text);
+			},
+			setWidget: (key: string, content: unknown, options?: unknown) => {
+				// pi's contract: content undefined clears the widget, so the map mirrors what pi would show.
+				if (content === undefined) widgets.delete(key);
+				else widgets.set(key, content);
+				if (options !== undefined) widgetOptions[key] = options;
+			},
 		},
 	};
 	prism(
@@ -155,12 +214,19 @@ export function harness(settings: () => unknown = () => ({}), options: { branch?
 			registerCommand: (name: string, options: { handler: (args: string, ctx: unknown) => Promise<void> }) => {
 				commands.set(name, options);
 			},
+			registerShortcut: (
+				key: string,
+				options: { description?: string; handler: (ctx: unknown) => Promise<void> | void },
+			) => {
+				shortcuts.set(key, options);
+			},
 			getSettings: () => settings(),
 			getSessionName: () => sessionName,
 		} as unknown as ExtensionAPI,
 		timers,
 		git,
 		attentionIO,
+		enhanceIO ?? fakeEnhanceIO,
 	);
 	const fire = (name: string, event: unknown = {}): void => {
 		handlers.get(name)?.(event, ctx);
@@ -198,6 +264,31 @@ export function harness(settings: () => unknown = () => ({}), options: { branch?
 		prism: () => commands.get("prism")!.handler,
 		footer: () => footer,
 		rows: () => footer!.render(300),
+		shortcuts,
+		/** Runs a registered shortcut's handler against the fake context and awaits the flow. */
+		press: async (key: string): Promise<void> => {
+			const shortcut = shortcuts.get(key);
+			if (!shortcut) throw new Error(`no shortcut registered for ${key}`);
+			await shortcut.handler(ctx);
+		},
+		/** Sets the editor text the way the user typing would: no write is recorded. */
+		setEditor: (text: string) => {
+			editor = text;
+		},
+		editorWrites,
+		widgets,
+		widgetOptions,
+		setModels: (list: EnhanceModel[]) => {
+			models = list;
+		},
+		enhanceCalls,
+		/** Scripts what the next enhancement stream calls answer; the fn gets the recorded call. */
+		replyEnhance: (fn: (call: EnhanceCall) => EnhanceReply | Promise<EnhanceReply>) => {
+			scriptedReply = fn;
+		},
+		setPromptFile: (text: string | undefined) => {
+			promptFile = text;
+		},
 		tick: (ms: number) => {
 			for (const i of intervals.values()) if (i.ms === ms) i.fn();
 		},

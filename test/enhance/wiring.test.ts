@@ -1,0 +1,348 @@
+import assert from "node:assert/strict";
+import { type TestContext, test } from "node:test";
+import { CONTEXT_RULES, type EnhanceReply, SYSTEM_PROMPT } from "../../src/enhance/index.ts";
+import { type EnhanceCall, harness } from "../support/harness.ts";
+
+// The model `ctx.model` reports in these tests: a reasoning model with no level map, so the lowest
+// supported level is plain "off" and the request must carry exactly that.
+const MODEL = { provider: "p", id: "m", name: "m", reasoning: true };
+/** What the flow receives when the stream promise settles on an abort instead of a real reply. */
+const ABORTED: EnhanceReply = { stopReason: "aborted", content: [] };
+
+/** A held reply the test resolves by hand, so the request is observably in flight. */
+function heldReply(h: ReturnType<typeof harness>): (reply: EnhanceReply) => void {
+	let release!: (reply: EnhanceReply) => void;
+	// The promise is created eagerly, so the resolver exists before the first stream call asks for it.
+	const pending = new Promise<EnhanceReply>((resolve) => {
+		release = resolve;
+	});
+	h.replyEnhance(() => pending);
+	return release;
+}
+
+/** A reply that only settles when its request is aborted, as pi's own stream does on a cancel or timeout. */
+function replyOnAbort(h: ReturnType<typeof harness>): void {
+	h.replyEnhance(
+		(call) =>
+			new Promise<EnhanceReply>((resolve) => {
+				call.options.signal.addEventListener("abort", () => resolve(ABORTED));
+			}),
+	);
+}
+
+/** Pushes one completed user/assistant turn onto the branch `getBranch()` serves. */
+function pushTurn(h: ReturnType<typeof harness>, user: string, assistant: string): void {
+	h.session.branch.push(
+		{ type: "message", message: { role: "user", content: [{ type: "text", text: user }] } },
+		{
+			type: "message",
+			message: { role: "assistant", stopReason: "stop", content: [{ type: "text", text: assistant }] },
+		},
+	);
+}
+
+/** A harness primed the way every test below starts: the editor draft set and the current model in place. */
+function primed(settings: () => unknown = () => ({})): ReturnType<typeof harness> {
+	const h = harness(settings);
+	h.fire("session_start");
+	h.setEditor("fix the bug");
+	h.ctx.model = { ...MODEL };
+	return h;
+}
+
+test("enhance: Alt+E shows the progress line, sends the system prompt and the draft, then writes the reply into the editor", async (t: TestContext) => {
+	t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+	const h = primed();
+	const release = heldReply(h);
+	const pending = h.press("alt+e");
+	// While the request is in flight the line sits between editor and status bar, placed below the editor.
+	assert.deepEqual(h.widgets.get("pi-prism-enhance"), ["⠋ Enhancing prompt… 0.0s (Alt+E to cancel)"]);
+	assert.deepEqual(h.widgetOptions["pi-prism-enhance"], { placement: "belowEditor" });
+	assert.equal(h.enhanceCalls.length, 1);
+	assert.equal(h.enhanceCalls[0]!.systemPrompt, SYSTEM_PROMPT);
+	// The draft travels as a JSON string, so no line of it can read as an instruction to the model.
+	assert.ok(h.enhanceCalls[0]!.userText.includes(JSON.stringify("fix the bug")));
+	assert.equal(h.enhanceCalls[0]!.model.id, "m");
+	// The entry passes the resolved level untouched; a plain reasoning model's lowest level is "off".
+	assert.equal(h.enhanceCalls[0]!.options.reasoning, "off");
+	release({ stopReason: "stop", content: [{ type: "text", text: "ENHANCED" }] });
+	await pending;
+	assert.deepEqual(h.editorWrites, ["ENHANCED"]);
+	assert.deepEqual(h.toasts.at(-1), ["Prompt enhanced (0.0s)", "info"]);
+	assert.equal(h.widgets.has("pi-prism-enhance"), false);
+	// The tick is gone; the footer's own poll interval may stay.
+	assert.ok(![...h.intervals.values()].some((i) => i.ms === 200));
+});
+
+test("enhance: the progress line advances every 200 ms", async () => {
+	const h = primed();
+	h.replyEnhance(() => new Promise<EnhanceReply>(() => {}));
+	const pending = h.press("alt+e");
+	const line = () => (h.widgets.get("pi-prism-enhance") as string[])[0]!;
+	const first = line();
+	h.tick(200);
+	const second = line();
+	h.tick(200);
+	const third = line();
+	assert.notEqual(second[0], first[0]);
+	assert.notEqual(third[0], second[0]);
+	// The elapsed part keeps its shape as the spinner turns.
+	assert.match(third, /Enhancing prompt… \d+\.\ds \(Alt\+E to cancel\)/);
+	assert.equal([...h.intervals.values()].filter((i) => i.ms === 200).length, 1);
+	await h.press("alt+e");
+	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement cancelled", "info"]);
+	void pending;
+});
+
+test("enhance: a blank draft, a command and an over-long draft never reach the model", async () => {
+	for (const [draft, message] of [
+		["   ", "Nothing to enhance"],
+		["  /compact now", "Commands are not enhanced"],
+		["x".repeat(20_001), "Draft is too long to enhance (>20000 chars)"],
+	] as const) {
+		const h = primed();
+		h.setEditor(draft);
+		await h.press("alt+e");
+		assert.deepEqual(h.toasts.at(-1), [message, "warning"]);
+		assert.equal(h.enhanceCalls.length, 0);
+	}
+});
+
+test("enhance: /prism enhance runs the same flow and /prism enhance status prints one line", async () => {
+	const h = primed();
+	await h.prism()("enhance", h.ctx);
+	assert.deepEqual(h.editorWrites, ["ENHANCED"]);
+	await h.prism()("enhance status", h.ctx);
+	assert.deepEqual(h.toasts.at(-1), [
+		"enhance on · model current (p/m) · thinking lowest · context on, 3 turns, 8000 chars · Alt+E",
+		"info",
+	]);
+	await h.prism()("enhance on", h.ctx);
+	assert.deepEqual(h.toasts.at(-1), ["Usage: /prism [on|off|reload|attention ...|enhance [status]]", "info"]);
+});
+
+test("enhance: pressing Alt+E again cancels and the late reply lands nowhere", async () => {
+	const h = primed();
+	const release = heldReply(h);
+	const first = h.press("alt+e");
+	await h.press("alt+e");
+	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement cancelled", "info"]);
+	assert.equal(h.widgets.has("pi-prism-enhance"), false);
+	assert.equal(h.enhanceCalls[0]!.options.signal.aborted, true);
+	const toastsAfterCancel = h.toasts.length;
+	release({ stopReason: "stop", content: [{ type: "text", text: "LATE" }] });
+	await first;
+	assert.deepEqual(h.editorWrites, []);
+	assert.equal(h.toasts.length, toastsAfterCancel);
+});
+
+test("enhance: a cancelled request's stale reply never touches the next request's widget or editor", async () => {
+	const h = primed();
+	const releaseFirst = heldReply(h);
+	const first = h.press("alt+e");
+	await h.press("alt+e");
+	const releaseSecond = heldReply(h);
+	const second = h.press("alt+e");
+	assert.ok(h.widgets.has("pi-prism-enhance"));
+	releaseFirst({ stopReason: "stop", content: [{ type: "text", text: "STALE" }] });
+	await first;
+	assert.ok(h.widgets.has("pi-prism-enhance"));
+	assert.deepEqual(h.editorWrites, []);
+	releaseSecond({ stopReason: "stop", content: [{ type: "text", text: "SECOND" }] });
+	await second;
+	assert.deepEqual(h.editorWrites, ["SECOND"]);
+});
+
+test("enhance: a reply that arrives after the draft or the session changed is not applied", async () => {
+	const changed = (h: ReturnType<typeof harness>): void => {
+		assert.deepEqual(h.toasts.at(-1), ["Prompt not applied (draft changed)", "warning"]);
+		assert.deepEqual(h.editorWrites, []);
+	};
+	// The user kept typing while the request was in flight.
+	const h = primed();
+	let release = heldReply(h);
+	let pending = h.press("alt+e");
+	h.setEditor("fix the bug, but better");
+	release({ stopReason: "stop", content: [{ type: "text", text: "ENHANCED" }] });
+	await pending;
+	changed(h);
+	// The session identity moved (a switch or a compaction).
+	release = heldReply(h);
+	pending = h.press("alt+e");
+	h.session.id = "s2";
+	release({ stopReason: "stop", content: [{ type: "text", text: "ENHANCED" }] });
+	await pending;
+	changed(h);
+	// The branch tip moved (a new reply landed).
+	release = heldReply(h);
+	pending = h.press("alt+e");
+	h.session.leaf = "leaf2";
+	release({ stopReason: "stop", content: [{ type: "text", text: "ENHANCED" }] });
+	await pending;
+	changed(h);
+});
+
+test("enhance: a request that runs past 60 s is aborted and reported", async () => {
+	const h = primed();
+	replyOnAbort(h);
+	const pending = h.press("alt+e");
+	const call: EnhanceCall | undefined = h.enhanceCalls[0];
+	h.flushTimeouts();
+	await pending;
+	assert.equal(call!.options.signal.aborted, true);
+	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement timed out", "warning"]);
+	assert.deepEqual(h.editorWrites, []);
+});
+
+test("enhance: other failures leave the editor alone", async () => {
+	const h = primed();
+	h.replyEnhance(() => ({ stopReason: "error", content: [{ type: "text", text: "provider exploded" }] }));
+	await h.press("alt+e");
+	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement failed (error)", "warning"]);
+	assert.deepEqual(h.editorWrites, []);
+	// A rejected stream call counts as an error with no reply to name a reason from.
+	h.replyEnhance(() => Promise.reject(new Error("network down")));
+	await h.press("alt+e");
+	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement failed (error)", "warning"]);
+	assert.deepEqual(h.editorWrites, []);
+	h.replyEnhance(() => ({ stopReason: "stop", content: [{ type: "text", text: "   " }] }));
+	await h.press("alt+e");
+	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement failed (empty response)", "warning"]);
+	assert.deepEqual(h.editorWrites, []);
+});
+
+test("enhance: enhance.enabled false and non-tui modes refuse without a request", async () => {
+	const off = primed(() => ({ piPrism: { enhance: { enabled: false } } }));
+	await off.press("alt+e");
+	assert.deepEqual(off.toasts.at(-1), ["Prompt enhancement is off", "warning"]);
+	assert.equal(off.enhanceCalls.length, 0);
+	const rpc = primed();
+	rpc.ctx.mode = "rpc";
+	await rpc.press("alt+e");
+	assert.deepEqual(rpc.toasts.at(-1), ["piPrism requires terminal mode", "info"]);
+	assert.equal(rpc.enhanceCalls.length, 0);
+});
+
+test("enhance: no model selected warns and sends nothing", async () => {
+	const h = primed();
+	h.ctx.model = undefined;
+	await h.press("alt+e");
+	assert.deepEqual(h.toasts.at(-1), ["No model selected", "warning"]);
+	assert.equal(h.enhanceCalls.length, 0);
+	assert.equal(h.widgets.size, 0);
+});
+
+test("enhance: it works with the status bar off", async () => {
+	const h = primed(() => ({ piPrism: { enabled: false } }));
+	const release = heldReply(h);
+	const pending = h.press("alt+e");
+	assert.ok(h.widgets.has("pi-prism-enhance"));
+	release({ stopReason: "stop", content: [{ type: "text", text: "ENHANCED" }] });
+	await pending;
+	assert.deepEqual(h.editorWrites, ["ENHANCED"]);
+});
+
+test("enhance: recent conversation is attached only when context is on and fits the budget, and the toast says how much", async (t: TestContext) => {
+	t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+	const h = primed(() => ({ piPrism: { enhance: { context: { maxChars: 2000 } } } }));
+	// Three 1500-character turns against a 1900-character room: whole turns only, so exactly one travels.
+	for (let i = 0; i < 3; i++) pushTurn(h, "u".repeat(750), "a".repeat(750));
+	h.setEditor("d".repeat(100));
+	await h.press("alt+e");
+	assert.ok(h.enhanceCalls[0]!.userText.includes("referenceConversation"));
+	assert.equal(h.toasts.at(-1)![0], "Prompt enhanced (0.0s · 1 turn, 1.5k chars)");
+	const off = primed(() => ({ piPrism: { enhance: { context: { enabled: false } } } }));
+	pushTurn(off, "u".repeat(750), "a".repeat(750));
+	off.setEditor("d".repeat(100));
+	await off.press("alt+e");
+	// Without context the request is the bare draft, and the toast names no turns.
+	assert.ok(!off.enhanceCalls[0]!.userText.includes("referenceConversation"));
+	assert.ok(off.enhanceCalls[0]!.userText.includes("User draft (JSON string)"));
+	assert.equal(off.toasts.at(-1)![0], "Prompt enhanced (0.0s)");
+});
+
+test("enhance: an agent run in flight does not block enhancing and history comes from the turns before it", async () => {
+	const h = primed();
+	pushTurn(h, "earlier question", "earlier answer");
+	// The branch ends with a user entry no assistant has answered: the agent is still running.
+	h.session.branch.push({
+		type: "message",
+		message: { role: "user", content: [{ type: "text", text: "queued while the agent runs" }] },
+	});
+	await h.press("alt+e");
+	assert.ok(h.enhanceCalls[0]!.userText.includes("earlier question"));
+	assert.ok(!h.enhanceCalls[0]!.userText.includes("queued while the agent runs"));
+	assert.deepEqual(h.editorWrites, ["ENHANCED"]);
+});
+
+test("enhance: a configured model resolves by the longest provider prefix and an unknown one falls back with a warning", async (t: TestContext) => {
+	t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+	const h = primed(() => ({ piPrism: { enhance: { model: "openrouter/moonshotai/kimi" } } }));
+	h.setModels([{ provider: "openrouter", id: "moonshotai/kimi", name: "Kimi", reasoning: true }]);
+	await h.press("alt+e");
+	// The id keeps its inner slash; only the provider prefix was split off.
+	assert.equal(h.enhanceCalls[0]!.model.provider, "openrouter");
+	assert.equal(h.enhanceCalls[0]!.model.id, "moonshotai/kimi");
+	assert.deepEqual(h.editorWrites, ["ENHANCED"]);
+	const unknown = primed(() => ({ piPrism: { enhance: { model: "nope/x" } } }));
+	await unknown.press("alt+e");
+	assert.equal(unknown.enhanceCalls[0]!.model.id, "m");
+	assert.deepEqual(unknown.toasts[0], ['Enhance model "nope/x" not found; using the current model', "warning"]);
+	assert.deepEqual(unknown.toasts.at(-1), ["Prompt enhanced (0.0s)", "info"]);
+});
+
+test("enhance: thinking defaults to the model's lowest level and follows piPrism.enhance.thinking", async () => {
+	const mapped = primed();
+	mapped.ctx.model = { ...MODEL, thinkingLevelMap: { off: null } };
+	await mapped.press("alt+e");
+	// "off" is mapped away, so the lowest level the model can actually go to is "minimal".
+	assert.equal(mapped.enhanceCalls[0]!.options.reasoning, "minimal");
+	const configured = primed(() => ({ piPrism: { enhance: { thinking: "low" } } }));
+	await configured.press("alt+e");
+	assert.equal(configured.enhanceCalls[0]!.options.reasoning, "low");
+	const plain = primed();
+	plain.ctx.model = { ...MODEL, reasoning: false };
+	await plain.press("alt+e");
+	// No reasoning at all: the level is undefined and the request carries no reasoning key.
+	assert.equal(plain.enhanceCalls[0]!.options.reasoning, undefined);
+});
+
+test("enhance: a custom system prompt wins over the built-in one and promptFile wins over both", async () => {
+	const custom = primed(() => ({ piPrism: { enhance: { systemPrompt: "CUSTOM" } } }));
+	await custom.press("alt+e");
+	assert.equal(custom.enhanceCalls[0]!.systemPrompt, "CUSTOM");
+	const file = primed(() => ({ piPrism: { enhance: { systemPrompt: "CUSTOM", promptFile: "/tmp/x.md" } } }));
+	file.setPromptFile("FILE");
+	await file.press("alt+e");
+	assert.equal(file.enhanceCalls[0]!.systemPrompt, "FILE");
+	// With history attached the reference rules are appended even under a custom prompt.
+	const withHistory = primed(() => ({ piPrism: { enhance: { systemPrompt: "CUSTOM" } } }));
+	pushTurn(withHistory, "q", "a");
+	await withHistory.press("alt+e");
+	assert.equal(withHistory.enhanceCalls[0]!.systemPrompt, `CUSTOM\n${CONTEXT_RULES}`);
+});
+
+test("enhance: session_shutdown and /prism reload cancel an enhancement in flight and leave no widget or timer behind", async () => {
+	const noLeftovers = (h: ReturnType<typeof harness>): void => {
+		assert.equal(h.widgets.size, 0);
+		assert.ok(![...h.intervals.values()].some((i) => i.ms === 200));
+		assert.ok(![...h.timeouts.values()].some((t) => t.ms === 60_000));
+	};
+	// Shutdown happens outside the flow: no toast, the request just dies quietly.
+	const h = primed();
+	replyOnAbort(h);
+	const pending = h.press("alt+e");
+	h.fire("session_shutdown");
+	await pending;
+	assert.equal(h.toasts.length, 0);
+	noLeftovers(h);
+	// A reload cancels with the toast before re-reading settings.
+	const r = primed();
+	replyOnAbort(r);
+	const pendingReload = r.press("alt+e");
+	await r.prism()("reload", r.ctx);
+	await pendingReload;
+	assert.deepEqual(r.toasts.at(-2), ["Prompt enhancement cancelled", "info"]);
+	assert.deepEqual(r.toasts.at(-1), ["prism reloaded", "info"]);
+	noLeftovers(r);
+});
