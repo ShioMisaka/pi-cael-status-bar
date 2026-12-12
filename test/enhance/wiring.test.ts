@@ -76,7 +76,8 @@ test("enhance: Alt+E shows the progress line, sends the system prompt and the dr
 
 test("enhance: the progress line advances every 200 ms", async () => {
 	const h = primed();
-	h.replyEnhance(() => new Promise<EnhanceReply>(() => {}));
+	// The reply resolves on the abort, so cancelling below settles the request instead of leaving it dangling.
+	replyOnAbort(h);
 	const pending = h.press("alt+e");
 	const line = () => (h.widgets.get("pi-prism-enhance") as string[])[0]!;
 	const first = line();
@@ -91,7 +92,21 @@ test("enhance: the progress line advances every 200 ms", async () => {
 	assert.equal([...h.intervals.values()].filter((i) => i.ms === 200).length, 1);
 	await h.press("alt+e");
 	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement cancelled", "info"]);
-	void pending;
+	await pending;
+	// The cancelled request cleared its own line; no request is left behind.
+	assert.equal(h.widgets.has("pi-prism-enhance"), false);
+});
+
+test("enhance: /prism enhance while a request runs cancels it like a second Alt+E", async () => {
+	const h = primed();
+	replyOnAbort(h);
+	const pending = h.press("alt+e");
+	await h.prism()("enhance", h.ctx);
+	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement cancelled", "info"]);
+	assert.equal(h.widgets.has("pi-prism-enhance"), false);
+	assert.equal(h.enhanceCalls[0]!.options.signal.aborted, true);
+	await pending;
+	assert.deepEqual(h.editorWrites, []);
 });
 
 test("enhance: a blank draft, a command and an over-long draft never reach the model", async () => {

@@ -61,6 +61,13 @@ test("enhance: SYSTEM_ENHANCE_IO.stream sends one user message through ctx.model
 	assert.equal(calls.length, 2);
 	assert.ok(!("reasoning" in calls[1]!.options), "reasoning key must be absent");
 	assert.equal(calls[1]!.options.signal, signal);
+
+	// pi's "off" level lands here too (it is the lowest level a model that can stop thinking reports):
+	// the provider option has no off value, so the key must be dropped exactly like undefined.
+	await SYSTEM_ENHANCE_IO.stream(ctx, model, "system rules", "draft text", { reasoning: "off", signal });
+	assert.equal(calls.length, 3);
+	assert.ok(!("reasoning" in calls[2]!.options), "reasoning key must be absent");
+	assert.equal(calls[2]!.options.signal, signal);
 });
 
 test("enhance: SYSTEM_ENHANCE_IO.readPromptFile reads a file and returns undefined when it cannot", () => {
