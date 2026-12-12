@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { plainBrush } from "../src/theme.ts";
-import { type ReasoningCapable, rainbow, topThinkingLevel } from "../src/thinking.ts";
+import { lowestThinkingLevel, type ReasoningCapable, rainbow, topThinkingLevel } from "../src/thinking.ts";
 import { mockTheme, plain, T } from "./support/theme.ts";
 
 test("topThinkingLevel: mirrors pi's getSupportedThinkingLevels", () => {
@@ -16,6 +16,23 @@ test("topThinkingLevel: mirrors pi's getSupportedThinkingLevels", () => {
 	assert.equal(
 		topThinkingLevel({ ...base, thinkingLevelMap: { minimal: null, low: null, medium: null, high: null } }),
 		"off",
+	);
+});
+
+test("lowestThinkingLevel: mirrors pi's getSupportedThinkingLevels from the bottom", () => {
+	const base: ReasoningCapable = { reasoning: true };
+	assert.equal(lowestThinkingLevel(undefined), undefined);
+	assert.equal(lowestThinkingLevel({ reasoning: false, thinkingLevelMap: { low: "l" } }), undefined);
+	// xhigh and max need an explicit mapping, so a reasoning model with no mappings starts at "off".
+	assert.equal(lowestThinkingLevel(base), "off");
+	assert.equal(lowestThinkingLevel({ ...base, thinkingLevelMap: { off: null } }), "minimal");
+	assert.equal(lowestThinkingLevel({ ...base, thinkingLevelMap: { off: null, minimal: null } }), "low");
+	assert.equal(
+		lowestThinkingLevel({
+			...base,
+			thinkingLevelMap: { off: null, minimal: null, low: null, medium: null, high: null },
+		}),
+		undefined,
 	);
 });
 

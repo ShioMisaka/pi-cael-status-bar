@@ -17,19 +17,32 @@ export interface ReasoningCapable {
 	thinkingLevelMap?: Partial<Record<ThinkingLevel, string | null>>;
 }
 
+/** Whether the model supports `level`: `xhigh` and `max` need an explicit mapping, and a `null` mapping opts a level out. Mirrors pi's `getSupportedThinkingLevels()` rule, kept here so the extension keeps pi-tui as its only runtime import. */
+function supportsLevel(model: ReasoningCapable, level: ThinkingLevel): boolean {
+	const mapped = model.thinkingLevelMap?.[level];
+	return mapped !== null && ((level !== "xhigh" && level !== "max") || mapped !== undefined);
+}
+
 /**
- * The highest thinking level a model supports, or `undefined` when it does not reason. Mirrors pi's own
- * `getSupportedThinkingLevels()`: `xhigh` and `max` need an explicit mapping, and a `null` mapping opts a
- * level out. Kept here so the extension keeps pi-tui as its only runtime import.
+ * The highest thinking level a model supports, or `undefined` when it does not reason. Kept here so the
+ * extension keeps pi-tui as its only runtime import.
  */
 export function topThinkingLevel(model: ReasoningCapable | undefined): ThinkingLevel | undefined {
 	if (!model?.reasoning) return undefined;
 	let top: ThinkingLevel = "off";
-	for (const level of LEVELS) {
-		const mapped = model.thinkingLevelMap?.[level];
-		if (mapped !== null && ((level !== "xhigh" && level !== "max") || mapped !== undefined)) top = level;
-	}
+	for (const level of LEVELS) if (supportsLevel(model, level)) top = level;
 	return top;
+}
+
+/**
+ * The lowest thinking level a model supports, or `undefined` when it does not reason or supports nothing.
+ * Walks `LEVELS` from the bottom under the same mapping rule as `topThinkingLevel`, so the enhancement flow
+ * can ask a model for as little reasoning as it can go.
+ */
+export function lowestThinkingLevel(model: ReasoningCapable | undefined): ThinkingLevel | undefined {
+	if (!model?.reasoning) return undefined;
+	for (const level of LEVELS) if (supportsLevel(model, level)) return level;
+	return undefined;
 }
 
 /** The top level's rainbow, sampled per character; deeper hues on light backgrounds. */
