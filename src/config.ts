@@ -1,6 +1,20 @@
+import type { ThinkingLevel } from "./thinking.ts";
+
 // ── Config ────────────────────────────────────────────────────────────────────
 
 export type TpsStatsSetting = "both" | "mu" | "p95" | "none";
+
+/** `lowest` is not a pi level: it means "ask for as little reasoning as the model can go", resolved per model later. */
+export type EnhanceThinking = "lowest" | ThinkingLevel;
+
+export interface EnhanceConfig {
+	enabled: boolean;
+	model: string;
+	thinking: EnhanceThinking;
+	context: { enabled: boolean; turns: number; maxChars: number };
+	systemPrompt: string;
+	promptFile: string;
+}
 
 export interface Config {
 	enabled: boolean;
@@ -12,6 +26,7 @@ export interface Config {
 	tools: { maxGroups: number };
 	tps: { enabled: boolean; sparkline: number; stats: TpsStatsSetting };
 	attention: { enabled: boolean; sound: boolean; volume: number; title: boolean };
+	enhance: EnhanceConfig;
 }
 
 export const DEFAULTS: Config = {
@@ -23,6 +38,14 @@ export const DEFAULTS: Config = {
 	tools: { maxGroups: 4 },
 	tps: { enabled: true, sparkline: 12, stats: "both" },
 	attention: { enabled: true, sound: true, volume: 100, title: true },
+	enhance: {
+		enabled: true,
+		model: "",
+		thinking: "lowest",
+		context: { enabled: true, turns: 3, maxChars: 8000 },
+		systemPrompt: "",
+		promptFile: "",
+	},
 };
 
 const RANGES = {
@@ -34,6 +57,8 @@ const RANGES = {
 	"tools.maxGroups": [1, 10],
 	"tps.sparkline": [0, 24],
 	"attention.volume": [0, 100],
+	"enhance.context.turns": [1, 10],
+	"enhance.context.maxChars": [1000, 20000],
 } satisfies Record<string, readonly [number, number]>;
 
 /** All numeric setting paths; a typo at a `num()` call site is a compile error. */
@@ -68,6 +93,13 @@ function bool(raw: unknown, path: string, def: boolean, warnings: Warnings): boo
 	return def;
 }
 
+/** Free-text settings (a model id, a prompt file path) accept any string; only a non-string falls back to empty. */
+function str(raw: unknown, path: string, warnings: Warnings): string {
+	if (typeof raw === "string") return raw;
+	if (raw !== undefined) warnings.push(`${path}: expected a string, got ${show(raw)}; using ""`);
+	return "";
+}
+
 function oneOf<T extends string>(raw: unknown, path: string, allowed: readonly [T, ...T[]], warnings: Warnings): T {
 	if ((allowed as readonly unknown[]).includes(raw)) return raw as T;
 	if (raw !== undefined)
@@ -86,6 +118,8 @@ export function loadConfig(raw: unknown): { cfg: Config; warnings: Warnings } {
 	const tools = obj(r.tools, "piPrism.tools", warnings);
 	const tps = obj(r.tps, "piPrism.tps", warnings);
 	const attention = obj(r.attention, "piPrism.attention", warnings);
+	const enhance = obj(r.enhance, "piPrism.enhance", warnings);
+	const enhanceCtx = obj(enhance.context, "piPrism.enhance.context", warnings);
 	const context = {
 		warn: num(contextRaw.warn, "context.warn", DEFAULTS.context.warn, warnings),
 		danger: num(contextRaw.danger, "context.danger", DEFAULTS.context.danger, warnings),
@@ -128,6 +162,33 @@ export function loadConfig(raw: unknown): { cfg: Config; warnings: Warnings } {
 				sound: bool(attention.sound, "piPrism.attention.sound", DEFAULTS.attention.sound, warnings),
 				volume: num(attention.volume, "attention.volume", DEFAULTS.attention.volume, warnings),
 				title: bool(attention.title, "piPrism.attention.title", DEFAULTS.attention.title, warnings),
+			},
+			enhance: {
+				enabled: bool(enhance.enabled, "piPrism.enhance.enabled", DEFAULTS.enhance.enabled, warnings),
+				model: str(enhance.model, "piPrism.enhance.model", warnings),
+				thinking: oneOf(
+					enhance.thinking,
+					"piPrism.enhance.thinking",
+					["lowest", "off", "minimal", "low", "medium", "high", "xhigh", "max"],
+					warnings,
+				),
+				context: {
+					enabled: bool(
+						enhanceCtx.enabled,
+						"piPrism.enhance.context.enabled",
+						DEFAULTS.enhance.context.enabled,
+						warnings,
+					),
+					turns: num(enhanceCtx.turns, "enhance.context.turns", DEFAULTS.enhance.context.turns, warnings),
+					maxChars: num(
+						enhanceCtx.maxChars,
+						"enhance.context.maxChars",
+						DEFAULTS.enhance.context.maxChars,
+						warnings,
+					),
+				},
+				systemPrompt: str(enhance.systemPrompt, "piPrism.enhance.systemPrompt", warnings),
+				promptFile: str(enhance.promptFile, "piPrism.enhance.promptFile", warnings),
 			},
 		},
 		warnings,

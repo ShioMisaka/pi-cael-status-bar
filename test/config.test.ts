@@ -12,6 +12,14 @@ test("loadConfig: undefined → defaults, no warnings", () => {
 	assert.deepEqual(r.cfg.tools, { maxGroups: 4 });
 	assert.deepEqual(r.cfg.tps, { enabled: true, sparkline: 12, stats: "both" });
 	assert.deepEqual(r.cfg.attention, { enabled: true, sound: true, volume: 100, title: true });
+	assert.deepEqual(r.cfg.enhance, {
+		enabled: true,
+		model: "",
+		thinking: "lowest",
+		context: { enabled: true, turns: 3, maxChars: 8000 },
+		systemPrompt: "",
+		promptFile: "",
+	});
 	assert.deepEqual(r.warnings, []);
 });
 
@@ -25,6 +33,7 @@ test("loadConfig: valid values pass through and missing keys keep defaults", () 
 		tools: { maxGroups: 2 },
 		tps: { sparkline: 0, stats: "p95" },
 		attention: { sound: false, volume: 40 },
+		enhance: { model: "zai/glm-5.3-air", thinking: "low", context: { turns: 5 } },
 	});
 	assert.deepEqual(r.cfg, {
 		enabled: false,
@@ -35,6 +44,14 @@ test("loadConfig: valid values pass through and missing keys keep defaults", () 
 		tools: { maxGroups: 2 },
 		tps: { enabled: true, sparkline: 0, stats: "p95" },
 		attention: { enabled: true, sound: false, volume: 40, title: true },
+		enhance: {
+			enabled: true,
+			model: "zai/glm-5.3-air",
+			thinking: "low",
+			context: { enabled: true, turns: 5, maxChars: 8000 },
+			systemPrompt: "",
+			promptFile: "",
+		},
 	});
 	assert.deepEqual(r.warnings, []);
 });
@@ -47,6 +64,7 @@ test("loadConfig: wrong types and out-of-range values fall back with one warning
 		cache: [],
 		tps: { sparkline: 25, stats: "nope" },
 		attention: { enabled: 1, volume: 101, title: "yes" },
+		enhance: { model: 42, thinking: "ultra", context: { turns: 0 } },
 		bogus: 1,
 	});
 	assert.equal(r.cfg.enabled, true);
@@ -56,10 +74,13 @@ test("loadConfig: wrong types and out-of-range values fall back with one warning
 	assert.deepEqual(r.cfg.tools, { maxGroups: 4 });
 	assert.deepEqual(r.cfg.tps, { enabled: true, sparkline: 12, stats: "both" });
 	assert.deepEqual(r.cfg.attention, { enabled: true, sound: true, volume: 100, title: true });
-	assert.equal(r.warnings.length, 10);
+	assert.deepEqual(r.cfg.enhance, DEFAULTS.enhance);
+	assert.equal(r.warnings.length, 13);
 	assert.ok(r.warnings.some((w) => w.includes("piPrism.icons")));
 	assert.ok(r.warnings.some((w) => w.includes("piPrism.cache")));
 	assert.ok(r.warnings.some((w) => w.includes("piPrism.attention.volume")));
+	assert.ok(r.warnings.some((w) => w.includes("piPrism.enhance.thinking")));
+	assert.ok(r.warnings.some((w) => w.includes("piPrism.enhance.model")));
 	assert.ok(r.warnings.every((w) => w.startsWith("piPrism.")));
 	assert.ok(r.warnings.every((w) => !w.includes("bogus")));
 });
@@ -68,13 +89,26 @@ test("loadConfig: every setting is validated — an invalid value on any path wa
 	// Walks the defaults, so a setting added below without a validator fails here.
 	const leaves = (o: object, prefix = ""): string[] =>
 		Object.entries(o).flatMap(([k, v]) => (typeof v === "object" ? leaves(v, `${prefix}${k}.`) : [`${prefix}${k}`]));
-	for (const path of leaves(DEFAULTS)) {
+	// Free-text settings accept any string, so "__invalid__" is a valid value for them; the invalid case there is a non-string.
+	const FREE_TEXT = ["enhance.model", "enhance.systemPrompt", "enhance.promptFile"];
+	const poisoned = (path: string, value: unknown) => {
 		const bad: Record<string, unknown> = {};
-		let at: Record<string, unknown> = bad;
+		let node: Record<string, unknown> = bad;
 		const parts = path.split(".");
-		for (const p of parts.slice(0, -1)) at = at[p] = {} as Record<string, unknown>;
-		at[parts.at(-1)!] = "__invalid__";
-		const r = loadConfig(bad);
+		for (const p of parts.slice(0, -1)) node = node[p] = {} as Record<string, unknown>;
+		node[parts.at(-1)!] = value;
+		return loadConfig(bad);
+	};
+	for (const path of leaves(DEFAULTS).filter((p) => !FREE_TEXT.includes(p))) {
+		const r = poisoned(path, "__invalid__");
+		assert.ok(
+			r.warnings.some((w) => w.startsWith(`piPrism.${path}`)),
+			`${path} warns`,
+		);
+		assert.deepEqual(r.cfg, DEFAULTS, `${path} falls back`);
+	}
+	for (const path of FREE_TEXT) {
+		const r = poisoned(path, 42);
 		assert.ok(
 			r.warnings.some((w) => w.startsWith(`piPrism.${path}`)),
 			`${path} warns`,
@@ -83,6 +117,36 @@ test("loadConfig: every setting is validated — an invalid value on any path wa
 	}
 	assert.deepEqual(loadConfig({ style: "boxed" }).warnings, [
 		'piPrism.style: expected "blocks" or "plain", got "boxed"; using "blocks"',
+	]);
+});
+
+test("loadConfig: enhance.thinking accepts lowest and every pi level, and rejects anything else", () => {
+	for (const thinking of ["lowest", "off", "minimal", "low", "medium", "high", "xhigh", "max"] as const) {
+		assert.equal(loadConfig({ enhance: { thinking } }).cfg.enhance.thinking, thinking);
+	}
+	const r = loadConfig({ enhance: { thinking: "none" } });
+	assert.equal(r.cfg.enhance.thinking, "lowest");
+	assert.deepEqual(r.warnings, [
+		'piPrism.enhance.thinking: expected "lowest" or "off" or "minimal" or "low" or "medium" or "high" or "xhigh" or "max", got "none"; using "lowest"',
+	]);
+});
+
+test("loadConfig: context bounds are inclusive", () => {
+	assert.equal(loadConfig({ enhance: { context: { turns: 1 } } }).cfg.enhance.context.turns, 1);
+	assert.equal(loadConfig({ enhance: { context: { turns: 10 } } }).cfg.enhance.context.turns, 10);
+	assert.equal(loadConfig({ enhance: { context: { maxChars: 1000 } } }).cfg.enhance.context.maxChars, 1000);
+	assert.equal(loadConfig({ enhance: { context: { maxChars: 20000 } } }).cfg.enhance.context.maxChars, 20000);
+	const below = loadConfig({ enhance: { context: { turns: 0, maxChars: 999 } } });
+	assert.deepEqual(below.cfg.enhance.context, { enabled: true, turns: 3, maxChars: 8000 });
+	assert.deepEqual(below.warnings, [
+		"piPrism.enhance.context.turns: expected an integer 1–10, got 0; using 3",
+		"piPrism.enhance.context.maxChars: expected an integer 1000–20000, got 999; using 8000",
+	]);
+	const above = loadConfig({ enhance: { context: { turns: 11, maxChars: 20001 } } });
+	assert.deepEqual(above.cfg.enhance.context, { enabled: true, turns: 3, maxChars: 8000 });
+	assert.deepEqual(above.warnings, [
+		"piPrism.enhance.context.turns: expected an integer 1–10, got 11; using 3",
+		"piPrism.enhance.context.maxChars: expected an integer 1000–20000, got 20001; using 8000",
 	]);
 });
 
