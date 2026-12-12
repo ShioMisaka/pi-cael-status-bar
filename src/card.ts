@@ -63,6 +63,18 @@ export class PrismCard implements Component, Focusable {
 				"tps",
 				`${onOff(this.cfg.tps.enabled)} · sparkline ${this.cfg.tps.sparkline} · stats ${this.cfg.tps.stats}`,
 			),
+			label(
+				"attn",
+				this.cfg.attention.enabled
+					? `${onOff(true)} · sound ${
+							!this.cfg.attention.sound
+								? "off"
+								: this.cfg.attention.volume === 0
+									? "muted"
+									: `${this.cfg.attention.volume}%`
+						} · title ${this.cfg.attention.title ? "on" : "off"}`
+					: onOff(false),
+			),
 			frame(""),
 			frame(` ${th.fg("muted", "Speed tiers")}`),
 		];

@@ -21,7 +21,8 @@ Dark theme, blocks style, mid-run.
 - **Working-tree status next to the branch** — `(+8 -8·?1)`, read in the background so edits made outside pi show up too.
 - **Tools at a glance** — this run's calls grouped by name and outcome (`✓` / `✗` / `◐` with elapsed); running tools are always listed.
 - **Rainbow thinking level** — the model's highest level, drawn as a bold rainbow.
-- **`/prism`** — a card with the config, the speed tiers in their real colors and the latest message's numbers; `on` / `off` / `reload`.
+- **Cross-platform attention alerts** — synthesized chimes (done / error / question) and tab-title dots (`🟢` / `🔴`) when a run settles, suppressed while background subagents or workflows are running, with zero external dependencies or hard-coded paths.
+- **`/prism`** — a card with the config, the speed tiers in their real colors and the latest message's numbers; `on` / `off` / `reload` / `attention ...`.
 - **No Nerd Font needed** — `"icons": "ascii"`.
 
 ## Install
@@ -95,14 +96,15 @@ Settings live under `piPrism` in `~/.pi/agent/settings.json` (or a project `.pi/
     "context": { "warn": 50, "danger": 80, "barWidth": 10 },
     "cache": { "good": 80, "ok": 50 },
     "tools": { "maxGroups": 4 },
-    "tps": { "enabled": true, "sparkline": 12, "stats": "both" }
+    "tps": { "enabled": true, "sparkline": 12, "stats": "both" },
+    "attention": { "enabled": true, "sound": true, "volume": 100, "title": true }
   }
 }
 ```
 
 | Key | Default | Range | Meaning |
 | --- | --- | --- | --- |
-| `enabled` | `true` | boolean | `false` restores pi's footer |
+| `enabled` | `true` | boolean | `false` restores pi's footer (independent of `attention.enabled`) |
 | `icons` | `"nerd"` | `"nerd"` \| `"ascii"` | `ascii` needs no Nerd Font |
 | `style` | `"blocks"` | `"blocks"` \| `"plain"` | row 1 as tinted blocks with powerline separators, or text only (always plain with `ascii` icons) |
 | `context.warn` / `context.danger` | 50 / 80 | 0–100 | context bar color thresholds (%) (warn ≤ danger) |
@@ -112,14 +114,37 @@ Settings live under `piPrism` in `~/.pi/agent/settings.json` (or a project `.pi/
 | `tps.enabled` | `true` | boolean | disables measurement and the tps segment |
 | `tps.sparkline` | 12 | 0–24 | sparkline bars (`0` = none) |
 | `tps.stats` | `"both"` | `"both"` \| `"mu"` \| `"p95"` \| `"none"` | which of μ / p95 follow the number |
+| `attention.enabled` | `true` | boolean | master switch for sounds and tab-title dots (independent of `enabled`) |
+| `attention.sound` | `true` | boolean | play synthesized completion, error and question sounds |
+| `attention.volume` | 100 | 0–100 | sound volume percentage (`0` = muted) |
+| `attention.title` | `true` | boolean | prefix the terminal tab title with `🟢` (done) or `🔴` (error) |
 
 ## Commands
 
 - `/prism` — config summary, the speed tiers in their real colors, and the latest message's tps / μ / p95 (any key closes)
 - `/prism on` / `/prism off` — show / restore pi's footer (current session only; not written back to settings)
-- `/prism reload` — re-read settings (the tps history and a measurement in flight are both kept)
+- `/prism reload` — re-read settings (the tps history, a measurement in flight, and active subagent tracking are kept)
+- `/prism attention [status]` — show attention state, active dot, volume and tracked subagents
+- `/prism attention on` / `off` — toggle attention (persisted to global `settings.json`)
+- `/prism attention sound on` / `off` — toggle sound (persisted)
+- `/prism attention title on` / `off` — toggle tab-title dots (persisted)
+- `/prism attention volume [0-100]` — query or set volume (persisted; previews `done` when > 0)
+- `/prism attention done` / `error` / `question` — preview sounds (and dots for `done` / `error`)
+- `/prism attention clear` — clear the title dot and reset tracked subagents
 
 <img src="assets/prism-card.png" alt="The /prism card: the config summary, the ten speed tiers in their real colors, and the latest message's numbers (no samples yet in this shot)" width="360">
+
+## Attention
+
+When an agent run settles in TUI mode (not aborted with Esc, and with no background subagent or workflow still running), `pi-prism-status-bar` plays a synthesized chime and prefixes the terminal tab title with `🟢` (done) or `🔴` (error). Starting the next prompt or closing the session restores the title; renaming the session re-applies an active dot. When `@juicesharp/rpiv-ask-user-question` opens a prompt (`rpiv:ask-user:prompt`), it plays the crisp question chime at the same volume.
+
+The three tones (`question`, `done`, `error`) are synthesized directly in TypeScript and cached lazily in `os.tmpdir()` — no Python, no binary audio files in the repository, and no writes inside the package directory. Playback uses the native backend per OS with a shared cubic loudness curve:
+
+- **Windows** — built-in Windows PowerShell + `PresentationCore` `MediaPlayer`
+- **macOS** — `afplay`
+- **Linux / WSL** — `paplay` (with `--latency-msec=250` to prevent short chimes from dropping on WSLg), falling back to `pw-play` if `paplay` is absent, then terminal BEL (`\x07`)
+
+> **Tip for `rpiv-ask-user-question` users:** because `rpiv-ask-user-question` also writes a terminal BEL when opening a questionnaire, set your terminal's `bellStyle` to `"none"` or `"window"` (flash only) if you hear both the terminal bell and the synthesized question chime together — no `bellSound` file path configuration is needed.
 
 ## Update and uninstall
 

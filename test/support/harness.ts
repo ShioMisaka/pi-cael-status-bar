@@ -2,19 +2,29 @@ import assert from "node:assert/strict";
 import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
 import prism from "../../index.ts";
+import type { AttentionIO, AttentionPatch, PersistResult, SoundKind } from "../../src/attention/index.ts";
 import type { GitRunner } from "../../src/git.ts";
 import type { EntryLike } from "../../src/session.ts";
 import type { ReasoningCapable, ThinkingLevel } from "../../src/thinking.ts";
-import type { Timers } from "../../src/timers.ts";
+import type { TimerHandle, Timers } from "../../src/timers.ts";
 import { plain, T } from "./theme.ts";
 
 /** Drives the entry the way pi does: registered handlers fire by name against a fake context, timers are manual, git is scripted. */
 export function harness(settings: () => unknown = () => ({}), options: { branch?: string | null } = {}) {
 	const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
+	const bus = new Map<string, ((data: unknown) => void)[]>();
 	const commands = new Map<string, { handler: (args: string, ctx: unknown) => Promise<void> }>();
-	const intervals = new Map<unknown, { fn: () => void; ms: number }>();
+	const intervals = new Map<TimerHandle, { fn: () => void; ms: number }>();
+	const timeouts = new Map<TimerHandle, { fn: () => void; ms: number }>();
 	const renders = { n: 0 };
 	const toasts: [string, string][] = [];
+	const titles: string[] = [];
+	const sounds: { kind: SoundKind; volume: number }[] = [];
+	const persisted: AttentionPatch[] = [];
+	let globalAttention: AttentionPatch | undefined;
+	let projectAttention: AttentionPatch | undefined;
+	let nextPersistResult: PersistResult | undefined;
+	let sessionName: string | undefined;
 	const session = { id: "s1", leaf: null as string | null, entries: [] as EntryLike[] };
 	type Footer = { render(width: number): string[]; dispose(): void };
 	let footer: Footer | undefined;
@@ -40,6 +50,37 @@ export function harness(settings: () => unknown = () => ({}), options: { branch?
 		clearInterval: (handle) => {
 			intervals.delete(handle);
 		},
+		setTimeout: (fn, ms) => {
+			const handle = { fn, ms };
+			timeouts.set(handle, handle);
+			return handle;
+		},
+		clearTimeout: (handle) => {
+			timeouts.delete(handle);
+		},
+	};
+	const attentionIO: AttentionIO = {
+		play: (kind, volume) => {
+			sounds.push({ kind, volume });
+		},
+		persist: (patch) => {
+			if (nextPersistResult) {
+				const res = nextPersistResult;
+				nextPersistResult = undefined;
+				if (!res.ok) return res;
+				persisted.push(patch);
+				globalAttention = { ...globalAttention, ...patch };
+				return res;
+			}
+			persisted.push(patch);
+			globalAttention = { ...globalAttention, ...patch };
+			const projectOverrides = (["enabled", "sound", "volume", "title"] as const).filter(
+				(k) => patch[k] !== undefined && projectAttention?.[k] !== undefined,
+			);
+			return { ok: true, projectOverrides };
+		},
+		readGlobal: () => globalAttention,
+		readProject: () => projectAttention,
 	};
 	const customCalls: { options: unknown; component: unknown }[] = [];
 	const ctx = {
@@ -79,6 +120,9 @@ export function harness(settings: () => unknown = () => ({}), options: { branch?
 					},
 				});
 			},
+			setTitle: (title: string) => {
+				titles.push(title);
+			},
 			notify: (message: string, level: string) => {
 				toasts.push([message, level]);
 			},
@@ -94,25 +138,63 @@ export function harness(settings: () => unknown = () => ({}), options: { branch?
 				handlers.set(name, handler);
 				return () => {};
 			},
+			events: {
+				on: (channel: string, handler: (data: unknown) => void) => {
+					const list = bus.get(channel) ?? [];
+					list.push(handler);
+					bus.set(channel, list);
+					return () => {
+						const cur = bus.get(channel);
+						if (!cur) return;
+						const idx = cur.indexOf(handler);
+						if (idx >= 0) cur.splice(idx, 1);
+					};
+				},
+				emit: () => {},
+			},
 			registerCommand: (name: string, options: { handler: (args: string, ctx: unknown) => Promise<void> }) => {
 				commands.set(name, options);
 			},
 			getSettings: () => settings(),
+			getSessionName: () => sessionName,
 		} as unknown as ExtensionAPI,
 		timers,
 		git,
+		attentionIO,
 	);
 	const fire = (name: string, event: unknown = {}): void => {
-		handlers.get(name)!(event, ctx);
+		handlers.get(name)?.(event, ctx);
+	};
+	const emit = (channel: string, data: unknown = {}): void => {
+		for (const fn of bus.get(channel) ?? []) fn(data);
 	};
 	return {
 		ctx,
 		session,
 		intervals,
+		timeouts,
 		renders,
 		toasts,
+		titles,
+		sounds,
+		persisted,
 		customCalls,
 		fire,
+		emit,
+		setSessionName: (name: string | undefined) => {
+			sessionName = name;
+		},
+		setPersistResult: (res: PersistResult | undefined) => {
+			nextPersistResult = res;
+		},
+		setProjectAttention: (attn: AttentionPatch | undefined) => {
+			projectAttention = attn;
+		},
+		flushTimeouts: () => {
+			const entries = [...timeouts.entries()];
+			timeouts.clear();
+			for (const [, entry] of entries) entry.fn();
+		},
 		prism: () => commands.get("prism")!.handler,
 		footer: () => footer,
 		rows: () => footer!.render(300),

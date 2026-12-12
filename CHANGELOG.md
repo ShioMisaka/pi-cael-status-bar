@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- Cross-platform attention alerts (`src/attention/`): pure-TypeScript synthesized chimes (`done`, `error`, `question` via `rpiv:ask-user:prompt`) cached in `os.tmpdir()` and terminal tab-title dots (`🟢` / `🔴`) on `agent_settled`, suppressed during active background subagents/workflows, with native playback across Windows (`MediaPlayer`), macOS (`afplay`), and Linux/WSL (`paplay` → `pw-play` → BEL).
+- `piPrism.attention` settings (`enabled`, `sound`, `volume`, `title` — enabled by default, independent of `piPrism.enabled`) and an `attn` summary row in the `/prism` info card.
+- `/prism attention` subcommands (`on`, `off`, `sound on|off`, `title on|off`, `volume [0-100]`, `done`, `error`, `question`, `clear`, `status`) that persist settings atomically to global `settings.json`.
+
 ### Changed
 
 - The tps block at row 1's right edge no longer closes with a powerline cap: it ends on its padding, flush with the terminal's right edge.

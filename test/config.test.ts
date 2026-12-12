@@ -11,6 +11,7 @@ test("loadConfig: undefined → defaults, no warnings", () => {
 	assert.deepEqual(r.cfg.cache, { good: 80, ok: 50 });
 	assert.deepEqual(r.cfg.tools, { maxGroups: 4 });
 	assert.deepEqual(r.cfg.tps, { enabled: true, sparkline: 12, stats: "both" });
+	assert.deepEqual(r.cfg.attention, { enabled: true, sound: true, volume: 100, title: true });
 	assert.deepEqual(r.warnings, []);
 });
 
@@ -23,6 +24,7 @@ test("loadConfig: valid values pass through and missing keys keep defaults", () 
 		cache: { good: 90 },
 		tools: { maxGroups: 2 },
 		tps: { sparkline: 0, stats: "p95" },
+		attention: { sound: false, volume: 40 },
 	});
 	assert.deepEqual(r.cfg, {
 		enabled: false,
@@ -32,6 +34,7 @@ test("loadConfig: valid values pass through and missing keys keep defaults", () 
 		cache: { good: 90, ok: 50 },
 		tools: { maxGroups: 2 },
 		tps: { enabled: true, sparkline: 0, stats: "p95" },
+		attention: { enabled: true, sound: false, volume: 40, title: true },
 	});
 	assert.deepEqual(r.warnings, []);
 });
@@ -43,6 +46,7 @@ test("loadConfig: wrong types and out-of-range values fall back with one warning
 		context: { warn: 101, barWidth: 2.5 },
 		cache: [],
 		tps: { sparkline: 25, stats: "nope" },
+		attention: { enabled: 1, volume: 101, title: "yes" },
 		bogus: 1,
 	});
 	assert.equal(r.cfg.enabled, true);
@@ -51,9 +55,11 @@ test("loadConfig: wrong types and out-of-range values fall back with one warning
 	assert.deepEqual(r.cfg.cache, { good: 80, ok: 50 });
 	assert.deepEqual(r.cfg.tools, { maxGroups: 4 });
 	assert.deepEqual(r.cfg.tps, { enabled: true, sparkline: 12, stats: "both" });
-	assert.equal(r.warnings.length, 7);
+	assert.deepEqual(r.cfg.attention, { enabled: true, sound: true, volume: 100, title: true });
+	assert.equal(r.warnings.length, 10);
 	assert.ok(r.warnings.some((w) => w.includes("piPrism.icons")));
 	assert.ok(r.warnings.some((w) => w.includes("piPrism.cache")));
+	assert.ok(r.warnings.some((w) => w.includes("piPrism.attention.volume")));
 	assert.ok(r.warnings.every((w) => w.startsWith("piPrism.")));
 	assert.ok(r.warnings.every((w) => !w.includes("bogus")));
 });

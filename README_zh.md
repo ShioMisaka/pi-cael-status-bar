@@ -21,7 +21,8 @@
 - **分支旁的工作区状态** —— `(+8 -8·?1)`，后台读取，在 pi 外面改文件也能看到。
 - **工具一目了然** —— 本轮调用按名称与成败分组（`✓` / `✗` / `◐` 带耗时）；运行中的工具始终显示。
 - **彩虹 thinking 等级** —— 模型支持的最高档以粗体彩虹绘制。
-- **`/prism`** —— 配置摘要、真实配色的速度分级表、最近一条消息的数字；`on` / `off` / `reload`。
+- **跨平台完成提醒（Attention）** —— 任务停稳时播放纯代码合成提示音（完成 / 出错 / 提问）并在标签页标题前加圆点（`🟢` / `🔴`），后台 subagent 或 workflow 运行期间自动抑制，零外部依赖、零路径配置。
+- **`/prism`** —— 配置摘要、真实配色的速度分级表、最近一条消息的数字；`on` / `off` / `reload` / `attention ...`。
 - **无需 Nerd Font** —— `"icons": "ascii"`。
 
 ## 安装
@@ -95,14 +96,15 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
     "context": { "warn": 50, "danger": 80, "barWidth": 10 },
     "cache": { "good": 80, "ok": 50 },
     "tools": { "maxGroups": 4 },
-    "tps": { "enabled": true, "sparkline": 12, "stats": "both" }
+    "tps": { "enabled": true, "sparkline": 12, "stats": "both" },
+    "attention": { "enabled": true, "sound": true, "volume": 100, "title": true }
   }
 }
 ```
 
 | 键 | 默认 | 范围 | 含义 |
 | --- | --- | --- | --- |
-| `enabled` | `true` | boolean | `false` 恢复 pi 原生 footer |
+| `enabled` | `true` | boolean | `false` 恢复 pi 原生 footer（与 `attention.enabled` 相互独立） |
 | `icons` | `"nerd"` | `"nerd"` \| `"ascii"` | `ascii` 无需 Nerd Font |
 | `style` | `"blocks"` | `"blocks"` \| `"plain"` | 第 1 行为带 powerline 分隔的色块，或纯文本（`ascii` 图标下始终纯文本） |
 | `context.warn` / `context.danger` | 50 / 80 | 0–100 | 进度条变色阈值（%，warn ≤ danger） |
@@ -112,14 +114,37 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
 | `tps.enabled` | `true` | boolean | 关闭测量与 tps 段 |
 | `tps.sparkline` | 12 | 0–24 | 迷你图格数（`0` = 不显示柱图） |
 | `tps.stats` | `"both"` | `"both"` \| `"mu"` \| `"p95"` \| `"none"` | 数字后跟的全会话统计 |
+| `attention.enabled` | `true` | boolean | 完成提醒总开关（与 `enabled` 相互独立） |
+| `attention.sound` | `true` | boolean | 是否播放完成 / 出错 / 提问提示音 |
+| `attention.volume` | 100 | 0–100 | 提示音音量百分比（`0` = 静音） |
+| `attention.title` | `true` | boolean | 是否在终端标签页标题前显示 `🟢`（完成）或 `🔴`（出错） |
 
 ## 命令
 
 - `/prism` — 配置摘要、真实配色的速度分级表、最近一条消息的 tps / μ / p95（任意键关闭）
 - `/prism on` / `/prism off` — 显示 / 恢复 pi 原生 footer（仅当前会话，不写回设置）
-- `/prism reload` — 重新读取设置（测速历史与在途测量都保留）
+- `/prism reload` — 重新读取设置（测速历史、在途测量与后台 subagent 计数都保留）
+- `/prism attention [status]` — 查看提醒开关、音量、当前圆点与运行中的 subagent 数
+- `/prism attention on` / `off` — 开启 / 关闭提醒（持久化写入全局 `settings.json`）
+- `/prism attention sound on` / `off` — 开启 / 关闭提示音（持久化）
+- `/prism attention title on` / `off` — 开启 / 关闭标签页标题圆点（持久化）
+- `/prism attention volume [0-100]` — 查询或设置音量（持久化；大于 0 时试听完成音）
+- `/prism attention done` / `error` / `question` — 试听对应提示音（`done` / `error` 同时预览圆点）
+- `/prism attention clear` — 清除标题圆点并重置 subagent 计数
 
 <img src="assets/prism-card.png" alt="/prism 卡片：配置摘要、真实配色的十档速度分级表、最近一条消息的数字（此截图里尚无样本）" width="360">
+
+## 完成提醒（Attention）
+
+在终端模式（TUI）下一轮任务停稳时（非 Esc 打断、且没有后台 subagent / workflow 仍在运行），`pi-prism-status-bar` 会播放合成提示音，并在标签页标题前加上 `🟢`（完成）或 `🔴`（出错）。发送下一条消息或关闭会话时标题自动恢复；会话改名后仍会自动补回有效圆点。当 `@juicesharp/rpiv-ask-user-question` 弹出问卷（`rpiv:ask-user:prompt`）时，插件也会按同一音量播放清脆的提问音。
+
+三个提示音（`question`、`done`、`error`）全部由纯 TypeScript 实时合成并惰性缓存到 `os.tmpdir()`——无需 Python，仓库内不存放二进制音频文件，也不会向插件安装目录写入任何文件。各平台使用原生播放后端并共享同一条立方响度曲线：
+
+- **Windows** —— 系统自带 Windows PowerShell + `PresentationCore` `MediaPlayer`
+- **macOS** —— `afplay`
+- **Linux / WSL** —— 优先 `paplay`（附带 `--latency-msec=250`，避免短音效在 WSLg 休眠唤醒竞态中被吞），找不到时回退到 `pw-play`，仍不可用则退回终端 BEL（`\x07`）
+
+> **配合 `rpiv-ask-user-question` 使用提示**：由于 `rpiv-ask-user-question` 弹窗时自身也会向终端输出一个 BEL，如果你同时听到了终端默认铃声和插件的提问音，可将终端的 `bellStyle` 设为 `"none"` 或 `"window"`（仅闪烁窗口）——完全不再需要在终端里配置 `bellSound` 绝对路径。
 
 ## 更新与卸载
 

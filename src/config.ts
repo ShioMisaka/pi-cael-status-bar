@@ -11,6 +11,7 @@ export interface Config {
 	cache: { good: number; ok: number };
 	tools: { maxGroups: number };
 	tps: { enabled: boolean; sparkline: number; stats: TpsStatsSetting };
+	attention: { enabled: boolean; sound: boolean; volume: number; title: boolean };
 }
 
 export const DEFAULTS: Config = {
@@ -21,6 +22,7 @@ export const DEFAULTS: Config = {
 	cache: { good: 80, ok: 50 },
 	tools: { maxGroups: 4 },
 	tps: { enabled: true, sparkline: 12, stats: "both" },
+	attention: { enabled: true, sound: true, volume: 100, title: true },
 };
 
 const RANGES = {
@@ -31,9 +33,10 @@ const RANGES = {
 	"cache.ok": [0, 100],
 	"tools.maxGroups": [1, 10],
 	"tps.sparkline": [0, 24],
+	"attention.volume": [0, 100],
 } satisfies Record<string, readonly [number, number]>;
 
-/** The seven numeric setting paths; a typo at a `num()` call site is a compile error. */
+/** All numeric setting paths; a typo at a `num()` call site is a compile error. */
 type NumPath = keyof typeof RANGES;
 
 type Warnings = string[];
@@ -82,6 +85,7 @@ export function loadConfig(raw: unknown): { cfg: Config; warnings: Warnings } {
 	const cacheRaw = obj(r.cache, "piPrism.cache", warnings);
 	const tools = obj(r.tools, "piPrism.tools", warnings);
 	const tps = obj(r.tps, "piPrism.tps", warnings);
+	const attention = obj(r.attention, "piPrism.attention", warnings);
 	const context = {
 		warn: num(contextRaw.warn, "context.warn", DEFAULTS.context.warn, warnings),
 		danger: num(contextRaw.danger, "context.danger", DEFAULTS.context.danger, warnings),
@@ -118,6 +122,12 @@ export function loadConfig(raw: unknown): { cfg: Config; warnings: Warnings } {
 				enabled: bool(tps.enabled, "piPrism.tps.enabled", DEFAULTS.tps.enabled, warnings),
 				sparkline: num(tps.sparkline, "tps.sparkline", DEFAULTS.tps.sparkline, warnings),
 				stats: oneOf(tps.stats, "piPrism.tps.stats", ["both", "mu", "p95", "none"], warnings),
+			},
+			attention: {
+				enabled: bool(attention.enabled, "piPrism.attention.enabled", DEFAULTS.attention.enabled, warnings),
+				sound: bool(attention.sound, "piPrism.attention.sound", DEFAULTS.attention.sound, warnings),
+				volume: num(attention.volume, "attention.volume", DEFAULTS.attention.volume, warnings),
+				title: bool(attention.title, "piPrism.attention.title", DEFAULTS.attention.title, warnings),
 			},
 		},
 		warnings,
