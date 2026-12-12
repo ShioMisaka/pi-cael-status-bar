@@ -8,6 +8,10 @@
 - `piPrism.enhance` settings (`enabled`, `model`, `thinking`, `context.enabled` / `context.turns` / `context.maxChars`, `systemPrompt`, `promptFile` — enabled with the recent-conversation context on by default, independent of `piPrism.enabled`) and an `enhance` row in the `/prism` card.
 - `/prism enhance [status]` — run the same rewrite as `Alt+E`, or show the enhancement settings in one line.
 
+### Fixed
+
+- An enhancement is no longer refused with `Prompt not applied (draft changed)` when only the branch tip moved mid-request (the agent settling, a compaction, `/tree` navigation): only a changed draft or session drops the write-back now.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added

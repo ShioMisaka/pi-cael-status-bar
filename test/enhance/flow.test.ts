@@ -27,18 +27,17 @@ test("enhance: preflight rejects blank, command and over-long drafts and passes 
 
 test("enhance: begin, sameTarget and finish track the request's own target", () => {
 	const state = initialState();
-	const snapshot: EnhanceSnapshot = { sessionId: "s1", leafId: "l1", draft: "d" };
+	const snapshot: EnhanceSnapshot = { sessionId: "s1", draft: "d" };
 	const controller = new AbortController();
 	begin(state, snapshot, controller, 1000, 2);
 	assert.equal(state.status, "enhancing");
 	assert.equal(state.controller, controller);
 	assert.equal(state.startMs, 1000);
 	assert.equal(state.turnCount, 2);
-	assert.equal(sameTarget(state, { sessionId: "s1", leafId: "l1", draft: "d" }), true);
+	assert.equal(sameTarget(state, { sessionId: "s1", draft: "d" }), true);
 	// The draft changed while the request was in flight, so the write-back must not apply.
-	assert.equal(sameTarget(state, { sessionId: "s1", leafId: "l1", draft: "changed" }), false);
-	assert.equal(sameTarget(state, { sessionId: "s2", leafId: "l1", draft: "d" }), false);
-	assert.equal(sameTarget(state, { sessionId: "s1", leafId: null, draft: "d" }), false);
+	assert.equal(sameTarget(state, { sessionId: "s1", draft: "changed" }), false);
+	assert.equal(sameTarget(state, { sessionId: "s2", draft: "d" }), false);
 	// A state that never began has no target at all.
 	assert.equal(sameTarget(initialState(), snapshot), false);
 	finish(state);

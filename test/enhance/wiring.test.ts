@@ -173,13 +173,20 @@ test("enhance: a reply that arrives after the draft or the session changed is no
 	release({ stopReason: "stop", content: [{ type: "text", text: "ENHANCED" }] });
 	await pending;
 	changed(h);
-	// The branch tip moved (a new reply landed).
-	release = heldReply(h);
-	pending = h.press("alt+e");
+});
+
+test("enhance: the branch tip moving while the request runs does not drop the write-back", async (t: TestContext) => {
+	t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+	const h = primed();
+	const release = heldReply(h);
+	const pending = h.press("alt+e");
+	// The agent settles mid-request and its reply moves the leaf: the editor itself is unaffected,
+	// so the rewrite still applies — the branch is not part of the write-back's identity.
 	h.session.leaf = "leaf2";
 	release({ stopReason: "stop", content: [{ type: "text", text: "ENHANCED" }] });
 	await pending;
-	changed(h);
+	assert.deepEqual(h.editorWrites, ["ENHANCED"]);
+	assert.deepEqual(h.toasts.at(-1), ["Prompt enhanced (0.0s)", "info"]);
 });
 
 test("enhance: a request that runs past 60 s is aborted and reported", async () => {

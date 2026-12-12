@@ -335,13 +335,7 @@ export default function prism(
 		const startedAt = Date.now();
 		// The request deliberately ignores ctx.signal: an agent Esc'd mid-run must not cancel a rewrite.
 		const controller = new AbortController();
-		begin(
-			enh,
-			{ sessionId: c.sessionManager.getSessionId(), leafId: c.sessionManager.getLeafId(), draft },
-			controller,
-			startedAt,
-			turnCount,
-		);
+		begin(enh, { sessionId: c.sessionManager.getSessionId(), draft }, controller, startedAt, turnCount);
 		const showProgress = (): void => {
 			c.ui.setWidget(ENHANCE_WIDGET_KEY, [progressLine(Date.now() - startedAt, enhSpin++, "Alt+E")], {
 				placement: "belowEditor",
@@ -372,11 +366,7 @@ export default function prism(
 		stopEnhTimeout();
 		c.ui.setWidget(ENHANCE_WIDGET_KEY, undefined);
 		// The draft is read back from the editor, not held: whatever was typed since is not ours to overwrite.
-		const target = sameTarget(enh, {
-			sessionId: c.sessionManager.getSessionId(),
-			leafId: c.sessionManager.getLeafId(),
-			draft: c.ui.getEditorText(),
-		});
+		const target = sameTarget(enh, { sessionId: c.sessionManager.getSessionId(), draft: c.ui.getEditorText() });
 		const elapsed = Date.now() - startedAt;
 		finish(enh);
 		if (!target) {

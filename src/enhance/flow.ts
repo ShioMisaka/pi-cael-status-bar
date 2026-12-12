@@ -14,12 +14,11 @@ export interface EnhanceReply {
 export type EnhanceStatus = "idle" | "enhancing";
 
 /**
- * Identity of the editor the request was built from. The write-back fires only while all three
- * still match, so a draft the user keeps typing (or a session that moved) is never overwritten.
+ * Identity of the editor the request was built from. The write-back fires only while both still
+ * match, so a draft the user keeps typing (or a session that moved) is never overwritten.
  */
 export interface EnhanceSnapshot {
 	sessionId: string;
-	leafId: string | null;
 	draft: string;
 }
 
@@ -56,11 +55,16 @@ export function finish(state: EnhanceState): void {
 	Object.assign(state, initialState());
 }
 
-/** Whether the in-flight request still targets the editor exactly as it stood when the request began. */
+/**
+ * Whether the in-flight request still targets the editor exactly as it stood when the request began.
+ * The branch tip is deliberately ignored: the write-back lands in the editor, which is independent
+ * of the branch, so the agent's own reply, a compaction or a /tree jump moving the leaf mid-request
+ * must not drop a valid rewrite — a session switch is caught by the session id, typing by the draft.
+ */
 export function sameTarget(state: EnhanceState, now: EnhanceSnapshot): boolean {
 	const held = state.snapshot;
 	if (held === undefined) return false;
-	return held.sessionId === now.sessionId && held.leafId === now.leafId && held.draft === now.draft;
+	return held.sessionId === now.sessionId && held.draft === now.draft;
 }
 
 export type Preflight = { ok: true; draft: string } | { ok: false; message: string };
