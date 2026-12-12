@@ -98,7 +98,15 @@ Settings live under `piPrism` in `~/.pi/agent/settings.json` (or a project `.pi/
     "cache": { "good": 80, "ok": 50 },
     "tools": { "maxGroups": 4 },
     "tps": { "enabled": true, "sparkline": 12, "stats": "both" },
-    "attention": { "enabled": true, "sound": true, "volume": 100, "title": true }
+    "attention": { "enabled": true, "sound": true, "volume": 100, "title": true },
+    "enhance": {
+      "enabled": true,
+      "model": "",
+      "thinking": "lowest",
+      "context": { "enabled": true, "turns": 3, "maxChars": 8000 },
+      "systemPrompt": "",
+      "promptFile": ""
+    }
   }
 }
 ```
