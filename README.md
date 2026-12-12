@@ -22,7 +22,8 @@ Dark theme, blocks style, mid-run.
 - **Tools at a glance** — this run's calls grouped by name and outcome (`✓` / `✗` / `◐` with elapsed); running tools are always listed.
 - **Rainbow thinking level** — the model's highest level, drawn as a bold rainbow.
 - **Cross-platform attention alerts** — synthesized chimes (done / error / question) and tab-title dots (`🟢` / `🔴`) when a run settles, suppressed while background subagents or workflows are running, with zero external dependencies or hard-coded paths.
-- **`/prism`** — a card with the config, the speed tiers in their real colors and the latest message's numbers; `on` / `off` / `reload` / `attention ...`.
+- **Prompt enhancement** — `Alt+E` rewrites the editor draft into a clearer prompt in place, with the recent conversation as optional reference; undo restores the original draft.
+- **`/prism`** — a card with the config, the speed tiers in their real colors and the latest message's numbers; `on` / `off` / `reload` / `attention ...` / `enhance [status]`.
 - **No Nerd Font needed** — `"icons": "ascii"`.
 
 ## Install
@@ -118,12 +119,20 @@ Settings live under `piPrism` in `~/.pi/agent/settings.json` (or a project `.pi/
 | `attention.sound` | `true` | boolean | play synthesized completion, error and question sounds |
 | `attention.volume` | 100 | 0–100 | sound volume percentage (`0` = muted) |
 | `attention.title` | `true` | boolean | prefix the terminal tab title with `🟢` (done) or `🔴` (error) |
+| `enhance.enabled` | `true` | boolean | master switch for prompt enhancement (independent of `enabled`) |
+| `enhance.model` | `""` | string | `provider/modelId` of a dedicated model; empty = the current session model; an unknown id falls back to the current model with a warning |
+| `enhance.thinking` | `"lowest"` | `lowest` or a pi thinking level | reasoning depth of the request; `lowest` is the model's lowest supported level (`off` when it can turn thinking off) |
+| `enhance.context.enabled` | `true` | boolean | attach the recent conversation to the request |
+| `enhance.context.turns` | 3 | 1–10 | completed turns that may be attached |
+| `enhance.context.maxChars` | 8000 | 1000–20000 | total budget in characters for draft + history; the history gets what the draft leaves |
+| `enhance.systemPrompt` | `""` | string | replaces the built-in enhancement prompt |
+| `enhance.promptFile` | `""` | string | path to a file that replaces the built-in prompt; wins over `enhance.systemPrompt` |
 
 ## Commands
 
 - `/prism` — config summary, the speed tiers in their real colors, and the latest message's tps / μ / p95 (any key closes)
 - `/prism on` / `/prism off` — show / restore pi's footer (current session only; not written back to settings)
-- `/prism reload` — re-read settings (the tps history, a measurement in flight, and active subagent tracking are kept)
+- `/prism reload` — re-read settings (the tps history, a measurement in flight, and active subagent tracking are kept; an enhancement in flight is cancelled)
 - `/prism attention [status]` — show attention state, active dot, volume and tracked subagents
 - `/prism attention on` / `off` — toggle attention (persisted to global `settings.json`)
 - `/prism attention sound on` / `off` — toggle sound (persisted)
@@ -131,6 +140,8 @@ Settings live under `piPrism` in `~/.pi/agent/settings.json` (or a project `.pi/
 - `/prism attention volume [0-100]` — query or set volume (persisted; previews `done` when > 0)
 - `/prism attention done` / `error` / `question` — preview sounds (and dots for `done` / `error`)
 - `/prism attention clear` — clear the title dot and reset tracked subagents
+- `/prism enhance` — rewrite the editor draft in place (same as `Alt+E`)
+- `/prism enhance status` — show the enhancement settings in one line
 
 <img src="assets/prism-card.png" alt="The /prism card: the config summary, the ten speed tiers in their real colors, and the latest message's numbers (no samples yet in this shot)" width="360">
 
@@ -145,6 +156,18 @@ The three tones (`question`, `done`, `error`) are synthesized directly in TypeSc
 - **Linux / WSL** — `paplay` (with `--latency-msec=250` to prevent short chimes from dropping on WSLg), falling back to `pw-play` if `paplay` is absent, then terminal BEL (`\x07`)
 
 > **Tip for `rpiv-ask-user-question` users:** because `rpiv-ask-user-question` also writes a terminal BEL when opening a questionnaire, set your terminal's `bellStyle` to `"none"` or `"window"` (flash only) if you hear both the terminal bell and the synthesized question chime together — no `bellSound` file path configuration is needed.
+
+## Prompt enhancement
+
+Pressing `Alt+E` sends the editor draft to the model and writes the rewritten prompt back into the editor in place — pi's own undo restores the original draft. The shortcut is fixed (there is no setting for it) and takes the letter `e` **without Shift** — `Alt+Shift+E` is a different key and does nothing. While the request runs, a line between the editor and the status bar shows `⠋ Enhancing prompt… 1.2s (Alt+E to cancel)`; pressing `Alt+E` again, or running `/prism enhance`, cancels it. Completion is announced as `Prompt enhanced (1.8s)`, or `Prompt enhanced (1.8s · 2 turns, 2.1k chars)` when conversation was attached. The status bar's own switch does not gate this: `piPrism.enhance.enabled` is independent of `piPrism.enabled`, and with enhancement off `Alt+E` answers with a warning (`Prompt enhancement is off`).
+
+Drafts that are not enhancement targets are refused with a warning and left alone: an empty one (`Nothing to enhance`), one that starts with `/` (`Commands are not enhanced`), and one over 20000 characters (`Draft is too long to enhance (>20000 chars)`). A request that does not land is a warning too: the draft or the session changed while it ran (`Prompt not applied (draft changed)`), no reply arrived within 60 s (`Prompt enhancement timed out`), or the model errored or refused (`Prompt enhancement failed (<reason>)`).
+
+By default the request goes to the current session model; `enhance.model` names a dedicated one as `provider/modelId` — ids containing `/` work (`openrouter/moonshotai/kimi-k2.7-code`), a bare model id does not, and an unknown id falls back to the current model with a warning (`Enhance model "<id>" not found; using the current model`). `enhance.thinking: "lowest"` (the default) is the model's lowest supported level — `off` when the model can turn thinking off (sent to the provider as no reasoning option), otherwise its lowest tier.
+
+With `enhance.context.enabled` (default on), the current branch's most recent completed turns travel with the request as reference: user text and the assistant's final text only — never tool calls, results or thinking — newest first, whole turns only, and only while they fit in `enhance.context.maxChars` minus the draft's length, so a long draft brings little or no history and is still enhanced. The conversation goes to the model's provider — a different one when `enhance.model` names it.
+
+`enhance.systemPrompt` (inline) or `enhance.promptFile` (a file path, absolute or relative to pi's working directory; no `~` expansion; the file wins when it can be read) replaces the built-in prompt entirely — when conversation is attached, the rules that keep it reference-only are still appended. A large paste that pi shows collapsed (`[paste #N …]`) comes back expanded after the rewrite — nothing is lost. `/prism enhance status` shows the effective settings in one line: `enhance on · model current (provider/id) · thinking lowest · context on, 3 turns, 8000 chars · Alt+E`. On macOS, enable *Option as Meta* in the terminal or the shortcut cannot be sent — `/prism enhance` is the alternative.
 
 ## Update and uninstall
 
@@ -162,6 +185,8 @@ After an update pi lists the changelog entries newer than the version you last s
 - **No branch or working-tree status** — the directory is not inside a git repository, `git` is not on `PATH`, or the call failed; unknown counts are left out rather than shown as zero.
 - **`-- tps`** — the session's first delta has not arrived yet. If the whole meter is missing, `tps.enabled` is `false`.
 - **Settings changes do not apply** — run `/prism reload` or restart pi; invalid values fall back to the default with a single warning notification.
+- **`Alt+E` does nothing** — the `e` came with Shift (`Alt+Shift+E` is a different key), or on macOS the terminal has not enabled *Option as Meta*; `/prism enhance` works either way.
+- **`Prompt not applied (draft changed)`** — the draft or the session changed while the request ran, so the reply was dropped instead of overwriting your edit; press `Alt+E` again.
 
 ## How tps is measured
 

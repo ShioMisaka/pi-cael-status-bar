@@ -22,7 +22,8 @@
 - **工具一目了然** —— 本轮调用按名称与成败分组（`✓` / `✗` / `◐` 带耗时）；运行中的工具始终显示。
 - **彩虹 thinking 等级** —— 模型支持的最高档以粗体彩虹绘制。
 - **跨平台完成提醒（Attention）** —— 任务停稳时播放纯代码合成提示音（完成 / 出错 / 提问）并在标签页标题前加圆点（`🟢` / `🔴`），后台 subagent 或 workflow 运行期间自动抑制，零外部依赖、零路径配置。
-- **`/prism`** —— 配置摘要、真实配色的速度分级表、最近一条消息的数字；`on` / `off` / `reload` / `attention ...`。
+- **提示词增强** —— `Alt+E` 将编辑器草稿就地改写成更清晰的提示词，可附带最近对话作参考；撤销即可恢复原草稿。
+- **`/prism`** —— 配置摘要、真实配色的速度分级表、最近一条消息的数字；`on` / `off` / `reload` / `attention ...` / `enhance [status]`。
 - **无需 Nerd Font** —— `"icons": "ascii"`。
 
 ## 安装
@@ -118,12 +119,20 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
 | `attention.sound` | `true` | boolean | 是否播放完成 / 出错 / 提问提示音 |
 | `attention.volume` | 100 | 0–100 | 提示音音量百分比（`0` = 静音） |
 | `attention.title` | `true` | boolean | 是否在终端标签页标题前显示 `🟢`（完成）或 `🔴`（出错） |
+| `enhance.enabled` | `true` | boolean | 提示词增强总开关（与 `enabled` 相互独立） |
+| `enhance.model` | `""` | string | 专用模型的 `provider/modelId`；留空 = 当前会话模型；未知 id 回退当前模型并给出警告 |
+| `enhance.thinking` | `"lowest"` | `lowest` 或 pi 的 thinking 档位 | 请求的推理深度；`lowest` 为模型支持的最低档（可关闭推理的模型为 `off`） |
+| `enhance.context.enabled` | `true` | boolean | 是否随请求附带最近对话 |
+| `enhance.context.turns` | 3 | 1–10 | 可附带的已完成回合数 |
+| `enhance.context.maxChars` | 8000 | 1000–20000 | 草稿 + 历史的总字符预算；历史用草稿剩下的额度 |
+| `enhance.systemPrompt` | `""` | string | 替换内置的增强提示词 |
+| `enhance.promptFile` | `""` | string | 替换内置提示词的文件路径；可读时优先于 `enhance.systemPrompt` |
 
 ## 命令
 
 - `/prism` — 配置摘要、真实配色的速度分级表、最近一条消息的 tps / μ / p95（任意键关闭）
 - `/prism on` / `/prism off` — 显示 / 恢复 pi 原生 footer（仅当前会话，不写回设置）
-- `/prism reload` — 重新读取设置（测速历史、在途测量与后台 subagent 计数都保留）
+- `/prism reload` — 重新读取设置（测速历史、在途测量与后台 subagent 计数都保留；在途的提示词增强会被取消）
 - `/prism attention [status]` — 查看提醒开关、音量、当前圆点与运行中的 subagent 数
 - `/prism attention on` / `off` — 开启 / 关闭提醒（持久化写入全局 `settings.json`）
 - `/prism attention sound on` / `off` — 开启 / 关闭提示音（持久化）
@@ -131,6 +140,8 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
 - `/prism attention volume [0-100]` — 查询或设置音量（持久化；大于 0 时试听完成音）
 - `/prism attention done` / `error` / `question` — 试听对应提示音（`done` / `error` 同时预览圆点）
 - `/prism attention clear` — 清除标题圆点并重置 subagent 计数
+- `/prism enhance` — 就地改写编辑器草稿（同 `Alt+E`）
+- `/prism enhance status` — 一行显示增强设置
 
 <img src="assets/prism-card.png" alt="/prism 卡片：配置摘要、真实配色的十档速度分级表、最近一条消息的数字（此截图里尚无样本）" width="360">
 
@@ -145,6 +156,18 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
 - **Linux / WSL** —— 优先 `paplay`（附带 `--latency-msec=250`，避免短音效在 WSLg 休眠唤醒竞态中被吞），找不到时回退到 `pw-play`，仍不可用则退回终端 BEL（`\x07`）
 
 > **配合 `rpiv-ask-user-question` 使用提示**：由于 `rpiv-ask-user-question` 弹窗时自身也会向终端输出一个 BEL，如果你同时听到了终端默认铃声和插件的提问音，可将终端的 `bellStyle` 设为 `"none"` 或 `"window"`（仅闪烁窗口）——完全不再需要在终端里配置 `bellSound` 绝对路径。
+
+## 提示词增强（Enhance）
+
+按下 `Alt+E`，编辑器草稿会被交给模型改写，结果就地写回编辑器——pi 自带的撤销即可恢复原草稿。快捷键固定（没有对应设置），按的是**不带 Shift** 的字母 `e`——`Alt+Shift+E` 是另一个按键，按了没有反应。请求运行期间，编辑器与状态栏之间会显示一行 `⠋ Enhancing prompt… 1.2s (Alt+E to cancel)`；再按一次 `Alt+E`，或运行 `/prism enhance`，即可取消。完成时以通知报告 `Prompt enhanced (1.8s)`，附带对话时为 `Prompt enhanced (1.8s · 2 turns, 2.1k chars)`。状态栏自身的开关不影响这里：`piPrism.enhance.enabled` 与 `piPrism.enabled` 相互独立；增强关闭时按 `Alt+E` 会得到一条警告（`Prompt enhancement is off`）。
+
+不属于增强目标的草稿会被拒绝并保持原样，同时给出警告：空草稿（`Nothing to enhance`）、以 `/` 开头的草稿（`Commands are not enhanced`）、超过 20000 字符的草稿（`Draft is too long to enhance (>20000 chars)`）。请求没有落地也是警告：运行期间草稿或会话发生了变化（`Prompt not applied (draft changed)`）、60 秒内没有收到回复（`Prompt enhancement timed out`）、模型出错或拒绝改写（`Prompt enhancement failed (<reason>)`）。
+
+默认请求发给当前会话模型；`enhance.model` 可以指定专用模型，写作 `provider/modelId`——含 `/` 的 id 没问题（`openrouter/moonshotai/kimi-k2.7-code`），裸模型 id 不接受，未知 id 回退当前模型并给出警告（`Enhance model "<id>" not found; using the current model`）。`enhance.thinking: "lowest"`（默认）取模型支持的最低档——能关闭推理的模型为 `off`（发给 provider 时不带 reasoning 选项），否则是其最低档。
+
+`enhance.context.enabled`（默认开）会把当前分支最近完成的回合随请求附上作参考：只有用户文本与助手最终文本——绝无工具调用、工具结果或 thinking——新回合优先、只取完整回合，且只有在 `enhance.context.maxChars` 减去草稿长度后的额度内装得下才取，所以草稿很长时历史很少甚至没有，草稿本身仍会被增强。这段对话发给模型所在的 provider——`enhance.model` 指定了别的模型时，就是那个 provider。
+
+`enhance.systemPrompt`（内联）或 `enhance.promptFile`（文件路径，绝对路径或相对 pi 工作目录的相对路径；不展开 `~`；文件可读时优先生效）会整体替换内置提示词——附带对话时，保持其只作参考的规则仍会追加在后面。pi 折叠显示的大段粘贴（`[paste #N …]`）在改写后会恢复为展开内容——什么都不丢。`/prism enhance status` 一行显示当前生效的设置：`enhance on · model current (provider/id) · thinking lowest · context on, 3 turns, 8000 chars · Alt+E`。macOS 上需在终端开启 *Option as Meta*，否则该快捷键无法发送——可用 `/prism enhance` 代替。
 
 ## 更新与卸载
 
@@ -162,6 +185,8 @@ pi remove git:github.com/ShioMisaka/pi-prism-status-bar
 - **没有分支或工作区状态** —— 当前目录不在 git 仓库里、`git` 不在 `PATH` 上，或调用失败；未知的项不显示，不会显示成 0。
 - **显示 `-- tps`** —— 会话的首个 delta 还没到。若整个仪表都不见，则是 `tps.enabled` 为 `false`。
 - **改了设置不生效** —— 运行 `/prism reload` 或重启 pi；非法值回退默认，并合并成一条警告提示。
+- **`Alt+E` 没有反应** —— `e` 带上了 Shift（`Alt+Shift+E` 是另一个按键），或 macOS 终端未开启 *Option as Meta*；两种情况都可用 `/prism enhance`。
+- **`Prompt not applied (draft changed)`** —— 请求运行期间草稿或会话发生了变化，回复被丢弃而不是覆盖你的修改；再按一次 `Alt+E` 即可。
 
 ## tps 测量方式
 

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- Prompt enhancement (`src/enhance/`): `Alt+E` rewrites the editor draft in place — an in-progress line between the editor and the status bar, cancel with a second `Alt+E`, and a guarded write-back that never overwrites a draft (or session) that changed while the request ran; pi's undo restores the original draft.
+- `piPrism.enhance` settings (`enabled`, `model`, `thinking`, `context.enabled` / `context.turns` / `context.maxChars`, `systemPrompt`, `promptFile` — enabled with the recent-conversation context on by default, independent of `piPrism.enabled`) and an `enhance` row in the `/prism` card.
+- `/prism enhance [status]` — run the same rewrite as `Alt+E`, or show the enhancement settings in one line.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added
