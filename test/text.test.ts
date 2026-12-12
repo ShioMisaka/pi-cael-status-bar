@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bar, cleanName, fmtDuration, fmtTokens, ICONS } from "../src/text.ts";
+import { bar, cleanName, fmtDuration, fmtTokens, ICONS, statusRule } from "../src/text.ts";
 import { MODEL } from "./support/theme.ts";
 
 test("fmtDuration: seconds with one decimal under 10s, then integer units", () => {
@@ -68,4 +68,34 @@ test("cleanName: strips control and format characters (bidi overrides, zero-widt
 test("bar: a zero-width bar is empty rather than a RangeError", () => {
 	assert.equal(bar(0.5, 0, "nerd"), "");
 	assert.equal(bar(0.5, 1, "nerd"), "█");
+});
+
+test("statusRule: a status set into a rule from edge to edge, the way pi sets its working status into the editor's top border", () => {
+	const status = "⠋ Enhancing prompt… 1.2s (Alt+E to cancel)";
+	assert.equal(statusRule(100, status, String), `── ${status} ${"─".repeat(100 - status.length - 4)}`);
+	// Four columns belong to the lead-in and the gap: one more than that leaves the rule a single dash.
+	assert.equal(statusRule(status.length + 5, status, String), `── ${status} ─`);
+});
+
+test("statusRule: a narrow terminal cuts the message and keeps the rule; under eight columns only the rule is left", () => {
+	const status = "⠋ Enhancing prompt… 1.2s (Alt+E to cancel)";
+	assert.equal(statusRule(status.length + 4, status, String), `── ${status.slice(0, -1)} ─`);
+	assert.equal(statusRule(12, status, String), "── ⠋ Enhan ─");
+	// A wide character is never split, and never spills past the budget.
+	assert.equal(statusRule(12, "⠋ 中文中文中文", String), "── ⠋ 中文 ──");
+	assert.equal(statusRule(7, status, String), "───────");
+	assert.equal(statusRule(0, status, String), "");
+});
+
+test("statusRule: the rule and the status take one coat of paint", () => {
+	const coats: string[] = [];
+	const line = `── ⠋ x ${"─".repeat(13)}`;
+	assert.equal(
+		statusRule(20, "⠋ x", (text) => {
+			coats.push(text);
+			return `[${text}]`;
+		}),
+		`[${line}]`,
+	);
+	assert.deepEqual(coats, [line]);
 });

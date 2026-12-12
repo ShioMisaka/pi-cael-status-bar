@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { colorToOklch, rgbColor } from "@earendil-works/pi-tui";
-import { blockLift, powerline, safeFg, tokenColor, tonal } from "../src/theme.ts";
+import { blockLift, frameColor, powerline, safeFg, tokenColor, tonal } from "../src/theme.ts";
 import { ARROW, ARROW_L, paint, plain, T } from "./support/theme.ts";
 
 test("safeFg: falls back to muted when the theme lacks a token", () => {
@@ -13,6 +13,11 @@ test("safeFg: falls back to muted when the theme lacks a token", () => {
 test("tokenColor: a token's concrete colour, undefined when the theme lacks it", () => {
 	assert.deepEqual(tokenColor(T, "toolPendingBg"), rgbColor(0x34, 0x38, 0x3a));
 	assert.equal(tokenColor({ ...T, colors: {} } as Theme, "toolPendingBg"), undefined);
+});
+
+test("frameColor: the editor frame's colour is the thinking level's tier, off when no level is set", () => {
+	assert.equal(frameColor(T, "high")("x"), paint("thinkingHigh", "x"));
+	assert.equal(frameColor(T, undefined)("x"), paint("thinkingOff", "x"));
 });
 
 test("tonal: a block keeps its tint's hue with 30 % of its chroma (capped), at the surface's lightness plus the lift", () => {

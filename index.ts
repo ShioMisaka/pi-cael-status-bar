@@ -52,7 +52,8 @@ import { type FooterHost, footerLines } from "./src/footer.ts";
 import { GIT_POLL_MS, type GitRunner, gitReader, SYSTEM_GIT } from "./src/git.ts";
 import { newRun } from "./src/rows/state.ts";
 import { type SessStats, sessionStats } from "./src/session.ts";
-import { cleanName } from "./src/text.ts";
+import { cleanName, statusRule } from "./src/text.ts";
+import { frameColor } from "./src/theme.ts";
 import { lowestThinkingLevel } from "./src/thinking.ts";
 import { SYSTEM_TIMERS, type TimerHandle, type Timers } from "./src/timers.ts";
 import { newToolState } from "./src/tools.ts";
@@ -352,9 +353,18 @@ export default function prism(
 		const controller = new AbortController();
 		begin(enh, { sessionId: c.sessionManager.getSessionId(), draft }, controller, startedAt, turnCount);
 		const showProgress = (): void => {
-			c.ui.setWidget(ENHANCE_WIDGET_KEY, [progressLine(Date.now() - startedAt, enhSpin++, "Alt+E")], {
-				placement: "belowEditor",
-			});
+			const status = progressLine(Date.now() - startedAt, enhSpin++, "Alt+E");
+			// A component, not a string array: pi indents string widgets by one column on each side, which would leave the
+			// rule short of the editor's edges. Laid out and coloured like pi's own working status in the editor's top
+			// rule, it reads as part of the frame rather than as a message under it.
+			c.ui.setWidget(
+				ENHANCE_WIDGET_KEY,
+				(_tui, theme) => ({
+					render: (width: number) => [statusRule(width, status, frameColor(theme, c.thinkingLevel))],
+					invalidate() {},
+				}),
+				{ placement: "belowEditor" },
+			);
 		};
 		enhSpin = 0;
 		showProgress();

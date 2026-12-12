@@ -278,6 +278,12 @@ export function harness(
 		editorWrites,
 		widgets,
 		widgetOptions,
+		/** Renders a widget the way pi does: the factory gets (tui, theme), then the component gets a width. */
+		renderWidget: (key: string, width: number): string[] => {
+			const factory = widgets.get(key) as ((tui: TUI, theme: Theme) => { render(w: number): string[] }) | undefined;
+			if (!factory) throw new Error(`no widget named ${key}`);
+			return factory(tui, T).render(width);
+		},
 		setModels: (list: EnhanceModel[]) => {
 			models = list;
 		},

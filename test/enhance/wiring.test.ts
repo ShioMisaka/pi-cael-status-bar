@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
 import { CONTEXT_RULES, type EnhanceReply, SYSTEM_PROMPT } from "../../src/enhance/index.ts";
 import { type EnhanceCall, harness } from "../support/harness.ts";
+import { paint, plain } from "../support/theme.ts";
 
 // The model `ctx.model` reports in these tests: a reasoning model with no level map, so the lowest
 // supported level is plain "off" and the request must carry exactly that.
@@ -55,8 +56,12 @@ test("enhance: Alt+E shows the progress line, sends the system prompt and the dr
 	const h = primed();
 	const release = heldReply(h);
 	const pending = h.press("alt+e");
-	// While the request is in flight the line sits between editor and status bar, placed below the editor.
-	assert.deepEqual(h.widgets.get("pi-prism-enhance"), ["⠋ Enhancing prompt… 0.0s (Alt+E to cancel)"]);
+	// While the request is in flight the status sits in a rule between editor and status bar, laid out and coloured
+	// like pi's own working status in the editor's frame: edge to edge, in the frame's colour.
+	const status = "⠋ Enhancing prompt… 0.0s (Alt+E to cancel)";
+	const rule = h.renderWidget("pi-prism-enhance", 100)[0]!;
+	assert.equal(plain(rule), `── ${status} ${"─".repeat(100 - status.length - 4)}`);
+	assert.equal(rule, paint("thinkingOff", plain(rule)));
 	assert.deepEqual(h.widgetOptions["pi-prism-enhance"], { placement: "belowEditor" });
 	assert.equal(h.enhanceCalls.length, 1);
 	assert.equal(h.enhanceCalls[0]!.systemPrompt, SYSTEM_PROMPT);
@@ -79,22 +84,35 @@ test("enhance: the progress line advances every 200 ms", async () => {
 	// The reply resolves on the abort, so cancelling below settles the request instead of leaving it dangling.
 	replyOnAbort(h);
 	const pending = h.press("alt+e");
-	const line = () => (h.widgets.get("pi-prism-enhance") as string[])[0]!;
+	const line = () => plain(h.renderWidget("pi-prism-enhance", 80)[0]!);
 	const first = line();
 	h.tick(200);
 	const second = line();
 	h.tick(200);
 	const third = line();
-	assert.notEqual(second[0], first[0]);
-	assert.notEqual(third[0], second[0]);
-	// The elapsed part keeps its shape as the spinner turns.
-	assert.match(third, /Enhancing prompt… \d+\.\ds \(Alt\+E to cancel\)/);
+	// The spinner is the first cell after the lead-in; the rest of the line is fixed by the terminal's width.
+	assert.notEqual(second.slice(3, 4), first.slice(3, 4));
+	assert.notEqual(third.slice(3, 4), second.slice(3, 4));
+	// The elapsed part keeps its shape as the spinner turns, and the rule stays exactly as wide as the terminal.
+	assert.match(third, /^── [⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Enhancing prompt… \d+\.\ds \(Alt\+E to cancel\) ─+$/);
+	assert.equal(third.length, 80);
 	assert.equal([...h.intervals.values()].filter((i) => i.ms === 200).length, 1);
 	await h.press("alt+e");
 	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement cancelled", "info"]);
 	await pending;
 	// The cancelled request cleared its own line; no request is left behind.
 	assert.equal(h.widgets.has("pi-prism-enhance"), false);
+});
+
+test("enhance: the progress rule takes the editor frame's colour, which follows the thinking level", async () => {
+	const h = primed();
+	h.ctx.thinkingLevel = "high";
+	replyOnAbort(h);
+	const pending = h.press("alt+e");
+	const rule = h.renderWidget("pi-prism-enhance", 100)[0]!;
+	assert.equal(rule, paint("thinkingHigh", plain(rule)));
+	await h.press("alt+e");
+	await pending;
 });
 
 test("enhance: /prism enhance while a request runs cancels it like a second Alt+E", async () => {

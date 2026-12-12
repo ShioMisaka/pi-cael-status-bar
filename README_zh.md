@@ -167,7 +167,7 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
 
 ## 提示词增强（Enhance）
 
-按下 `Alt+E`，编辑器草稿会被交给模型改写，结果就地写回编辑器——pi 自带的撤销即可恢复原草稿。快捷键固定（没有对应设置），按的是**不带 Shift** 的字母 `e`——`Alt+Shift+E` 是另一个按键，按了没有反应。请求运行期间，编辑器与状态栏之间会显示一行 `⠋ Enhancing prompt… 1.2s (Alt+E to cancel)`；再按一次 `Alt+E`，或运行 `/prism enhance`，即可取消（`Prompt enhancement cancelled`）。完成时以通知报告 `Prompt enhanced (1.8s)`，附带对话时为 `Prompt enhanced (1.8s · 2 turns, 2.1k chars)`。状态栏自身的开关不影响这里：`piPrism.enhance.enabled` 与 `piPrism.enabled` 相互独立；增强关闭时按 `Alt+E` 会得到一条警告（`Prompt enhancement is off`）。
+按下 `Alt+E`，编辑器草稿会被交给模型改写，结果就地写回编辑器——pi 自带的撤销即可恢复原草稿。快捷键固定（没有对应设置），按的是**不带 Shift** 的字母 `e`——`Alt+Shift+E` 是另一个按键，按了没有反应。请求运行期间，编辑器与状态栏之间会显示一条横线 `── ⠋ Enhancing prompt… 1.2s (Alt+E to cancel) ───`——与 pi 工作时嵌在输入框边框里的状态同样的布局和颜色（边框颜色跟随思考档位）；再按一次 `Alt+E`，或运行 `/prism enhance`，即可取消（`Prompt enhancement cancelled`）。完成时以通知报告 `Prompt enhanced (1.8s)`，附带对话时为 `Prompt enhanced (1.8s · 2 turns, 2.1k chars)`。状态栏自身的开关不影响这里：`piPrism.enhance.enabled` 与 `piPrism.enabled` 相互独立；增强关闭时按 `Alt+E` 会得到一条警告（`Prompt enhancement is off`）。
 
 不属于增强目标的草稿会被拒绝并保持原样，同时给出警告：空草稿（`Nothing to enhance`）、以 `/` 开头的草稿（`Commands are not enhanced`）、超过 20000 字符的草稿（`Draft is too long to enhance (>20000 chars)`）。请求没有落地也是警告：运行期间草稿或会话发生了变化（`Prompt not applied (draft changed)`）、60 秒内没有收到回复（`Prompt enhancement timed out`）、模型出错或拒绝改写（`Prompt enhancement failed (<reason>)`）。
 

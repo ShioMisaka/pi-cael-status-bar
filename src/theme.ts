@@ -22,6 +22,15 @@ export function tokenColor(theme: Theme, token: ThemeToken): Color | undefined {
 	}
 }
 
+/**
+ * The colour pi paints the editor's frame with: the thinking level's own tier (`updateEditorBorderColor`), not the
+ * stock `borderMuted` — so a rule drawn beside the editor reads as part of its frame. Bash mode repaints the frame
+ * once more; an extension cannot see that mode, so a rule drawn during it keeps the thinking tier's colour.
+ */
+export function frameColor(theme: Theme, thinkingLevel: ThinkingLevel | undefined): (text: string) => string {
+	return theme.getThinkingBorderColor(thinkingLevel ?? "off");
+}
+
 /** Closes a foreground colour only, unlike `\x1b[0m`, so tier colours compose inside a block or a bold span. */
 export const FG_END = "\x1b[39m";
 

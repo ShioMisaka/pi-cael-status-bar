@@ -1,3 +1,5 @@
+import { sliceByColumn, visibleWidth } from "@earendil-works/pi-tui";
+
 // ── Icons and formatters ─────────────────────────────────────────────────────
 
 export type Icons = Record<"model" | "ctx" | "dir" | "git" | "tools" | "run" | "up" | "toolCount" | "tok", string>;
@@ -70,3 +72,18 @@ export function bar(frac: number, width: number, icons: "nerd" | "ascii"): strin
 
 /** Names come from tool authors (MCP servers included) and model definitions: strip control and format characters (bidi overrides, zero-width) so one cannot break the single-line layout. */
 export const cleanName = (name: string): string => name.replace(/\p{Cc}|\p{Cf}/gu, "");
+
+/**
+ * A status set into a rule the way pi sets its working status into the editor's top border
+ * (`CustomEditorComponent.renderTopBorder`): `── `, the status, a space, then `─` out to the right edge, so four
+ * columns go to the lead-in and the gap. A terminal too narrow for the whole status cuts the message and keeps the
+ * rule; under eight columns there is no room for both, so only the rule is drawn.
+ */
+export function statusRule(width: number, status: string, paint: (text: string) => string): string {
+	// `sliceByColumn`, not `truncateToWidth`: the latter ends a cut with a reset, which would drop the tail of the
+	// rule out of the paint. Strict, so a wide character never spills past the budget.
+	const text =
+		width >= visibleWidth(status) + 5 ? status : width >= 8 ? sliceByColumn(status, 0, width - 5, true) : "";
+	if (text === "") return paint("─".repeat(Math.max(0, width)));
+	return paint(`── ${text} ${"─".repeat(width - visibleWidth(text) - 4)}`);
+}
