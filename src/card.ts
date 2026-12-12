@@ -75,6 +75,17 @@ export class PrismCard implements Component, Focusable {
 						} · title ${this.cfg.attention.title ? "on" : "off"}`
 					: onOff(false),
 			),
+			label(
+				"enhance",
+				// An empty model means "whatever the session has selected right now", matching the enhance flow's resolution.
+				this.cfg.enhance.enabled
+					? `${onOff(true)} · ${this.cfg.enhance.model || "current"} · ${this.cfg.enhance.thinking} · ${
+							this.cfg.enhance.context.enabled
+								? `ctx ${this.cfg.enhance.context.turns}/${this.cfg.enhance.context.maxChars}`
+								: "ctx off"
+						}`
+					: onOff(false),
+			),
 			frame(""),
 			frame(` ${th.fg("muted", "Speed tiers")}`),
 		];
