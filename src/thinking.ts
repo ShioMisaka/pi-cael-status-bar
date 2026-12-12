@@ -36,8 +36,8 @@ export function topThinkingLevel(model: ReasoningCapable | undefined): ThinkingL
 
 /**
  * The lowest thinking level a model supports, or `undefined` when it does not reason or supports nothing.
- * Walks `LEVELS` from the bottom under the same mapping rule as `topThinkingLevel`, so the enhancement flow
- * can ask a model for as little reasoning as it can go.
+ * Walks `LEVELS` from the bottom under `supportsLevel`'s mapping rule, so the enhancement flow can ask a
+ * model for as little reasoning as it can go.
  */
 export function lowestThinkingLevel(model: ReasoningCapable | undefined): ThinkingLevel | undefined {
 	if (!model?.reasoning) return undefined;
