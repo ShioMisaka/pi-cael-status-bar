@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- Compact tool rows (`src/display/`): pi's eight built-in tools each render as one line in the transcript with what they did and how long they took, and expand to pi's own rendering behind a left rail; every other tool is left exactly as pi draws it. `piPrism.display.tools` (`"compact"` / `"off"`) turns it on or off.
+- `piPrism.display.thinking`: while the model streams thinking, the editor frame's working status reads `Thinking… Ns`.
+- Row 2 lists the subagents and workflows running in the background (` 2 agents ·  1 workflow`), and the session token total includes what they spend (pi-subagents ≥ 0.22.1).
+
+### Fixed
+
+- A message whose first delta lands right after pi's event loop resumes from a stall is no longer a tps sample, so a subagent starting in-process no longer reads as thousands of tokens per second.
+
 ## [0.6.0] - 2026-12-13
 
 ### Added

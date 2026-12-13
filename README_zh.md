@@ -20,6 +20,7 @@
 - **色块取自主题** —— 第 1 行以 powerline 色块绘制，色调来自主题，自动跟随明暗；`"style": "plain"` 回到纯文本。
 - **分支旁的工作区状态** —— `(+8 -8·?1)`，后台读取，在 pi 外面改文件也能看到。
 - **工具一目了然** —— 本轮调用按名称与成败分组（`✓` / `✗` / `◐` 带耗时）；运行中的工具始终显示。
+- **紧凑工具行** —— pi 的内置工具每个在对话里只占一行，行尾是它做了什么（`212 lines`、`+3 −1`、`14 matches`、`exit 1`）与耗时；ctrl+o 或点击该行可在左侧竖轨后展开 pi 自己的完整渲染。自带显示的工具——subagent 卡片、问卷、MCP 工具——保持原样。
 - **彩虹 thinking 等级** —— 模型支持的最高档以粗体彩虹绘制。
 - **跨平台完成提醒（Attention）** —— 任务停稳时播放纯代码合成提示音（完成 / 出错 / 提问）并在标签页标题前加圆点（`🟢` / `🔴`），后台 subagent 或 workflow 运行期间自动抑制，零外部依赖、零路径配置。
 - **提示词增强** —— `Alt+E` 将编辑器草稿就地改写成更清晰的提示词，可附带最近对话作参考；撤销即可恢复原草稿。
@@ -43,8 +44,8 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
 | 行 | 内容 |
 | --- | --- |
 | 1 身份 | 模型、thinking 等级（处于当前模型支持的最高档时为粗体彩虹，否则用主题色；不支持推理的模型不显示）、context 进度条 + 百分比（`warn` / `danger` 阈值变色）、目录、git 分支——工作区有改动时后面跟状态 `(+8 -8·?1)`：相对 HEAD 的新增行数（绿）与删除行数（红），暂存与未暂存合计，未跟踪条目数（黄）；为 0 或未知的项不显示；以及贴右边缘的 tps 仪表 |
-| 2 工具 | 本轮工具调用按 (名称, 成败) 分组（`✓` / `✗` / `◐` 带耗时）；已完成的分组超过 `maxGroups` 折叠为 `+N`，运行中的工具始终显示；被 Esc 中断的工具不计为失败 |
-| 3 运行时 | 运行状态与耗时、上轮 cache 命中率、LLM 回合数、会话时长、会话工具数、会话 tokens |
+| 2 工具 | 本轮工具调用按 (名称, 成败) 分组（`✓` / `✗` / `◐` 带耗时）；已完成的分组超过 `maxGroups` 折叠为 `+N`，运行中的工具始终显示；被 Esc 中断的工具不计为失败；后台 subagent 或 workflow 运行时，显示其数量（` 2 agents ·  1 workflow`） |
+| 3 运行时 | 运行状态与耗时、上轮 cache 命中率、LLM 回合数、会话时长、会话工具数、会话 tokens，包括 subagent 消耗的部分（pi-subagents ≥ 0.22.1） |
 
 第 1 行以色块绘制，块之间用 powerline 分隔符连接。context、目录、分支三块按其内容的颜色着色——色调取自主题，因此自动跟随明暗主题，并随 context 阈值变色——模型块则使用固定的石板蓝背景（`#283447`，浅色主题下为 `#d0d8e5`），作为整行的锚点。第 2、3 行随之右移一格，使每行的图标都与模型图标对齐。设置 `"style": "plain"` 可回到纯文本（各段贴左，tps 仪表仍贴右）。
 
@@ -64,6 +65,10 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
 | 会话时长 | `nf-md-clock` | `up` |
 | 工具（本轮 / 会话） | `nf-md-tools` | `tools` |
 | 会话 tokens | `nf-md-sigma` | `tok` |
+| 工具行：read / grep / find / ls | `nf-fa-file_text` / `nf-fa-search` / `nf-fa-folder_open_o` / `nf-fa-folder_o` | — |
+| 工具行：edit / write | `nf-fa-pencil_square_o` / `nf-fa-floppy_o` | — |
+| 工具行：bash / powershell | `nf-fa-terminal` / `nf-fa-chevron_right` | — |
+| 后台 subagent | `nf-fa-users` | — |
 | 色块分隔符 | `nf-pl-left_hard_divider` | 色块关闭 |
 | 色块端帽 | `nf-pl-right_hard_divider` | 色块关闭 |
 
@@ -98,6 +103,7 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
     "cache": { "good": 80, "ok": 50 },
     "tools": { "maxGroups": 4 },
     "tps": { "enabled": true, "sparkline": 12, "stats": "both" },
+    "display": { "tools": "compact", "thinking": true },
     "attention": { "enabled": true, "sound": true, "volume": 100, "title": true },
     "enhance": {
       "enabled": true,
@@ -123,6 +129,8 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
 | `tps.enabled` | `true` | boolean | 关闭测量与 tps 段 |
 | `tps.sparkline` | 12 | 0–24 | 迷你图格数（`0` = 不显示柱图） |
 | `tps.stats` | `"both"` | `"both"` \| `"mu"` \| `"p95"` \| `"none"` | 数字后跟的全会话统计 |
+| `display.tools` | `"compact"` | `"compact"` \| `"off"` | pi 内置工具在对话里显示为单行工具行；`off` 恢复 pi 原生渲染（与 `enabled` 相互独立） |
+| `display.thinking` | `true` | boolean | 模型流式输出 thinking 时，输入框的工作状态显示为 `Thinking… Ns`（与 `enabled` 相互独立） |
 | `attention.enabled` | `true` | boolean | 完成提醒总开关（与 `enabled` 相互独立） |
 | `attention.sound` | `true` | boolean | 是否播放完成 / 出错 / 提问提示音 |
 | `attention.volume` | 100 | 0–100 | 提示音音量百分比（`0` = 静音） |
@@ -179,6 +187,25 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
 
 为了把状态画进输入框的边框，扩展会用一个薄薄的子类替换 pi 的输入框（基类 `CustomEditor` 正是 pi 构建默认输入框所用的那个）：内边距、自动补全、按键处理和撤销仍是 pi 的，而且整个会话用的是同一个输入框，所以改写之后 pi 的撤销依旧能恢复原草稿。替换只在 `piPrism.enhance.enabled` 打开时进行，并且不会接管别的扩展已经替换过的输入框——那种情况下状态改为显示在输入框下方的一条横线。如果某个扩展在本扩展启动之后又替换了输入框，边框就归它管：增强照常工作，只是没有状态行。
 
+## 紧凑工具行
+
+`display.tools` 为 `"compact"` 时，pi 的八个内置工具——read、bash、powershell、edit、write、grep、find 和 ls——每个在对话里只占一行。其余一切保持 pi 原样，包括 shell：自带显示的工具（pi-subagents 的 agent 卡片、问卷、to-do 列表、带渲染器的 MCP 工具）和没有自带显示的工具都保留 pi 的渲染。
+
+```
+✓  read    src/config.ts:10-40                    212 lines · 30ms
+⠸  bash    sleep 30                                       3s
+✗  bash    npm run build                   exit 1 · 3.1s
+            npm ERR! Failed at the prism@0.6.0 build script.
+```
+
+行首的标记在调用流式或运行期间是 tps 仪表同款的盲文动画帧，成功后是 `✓`，失败后是 `✗`。工具名按工具的类别着色——读取类蓝色、写入类暖橙色、命令类用主题的终端色——`"icons": "nerd"` 下还带 Nerd Font 图标；`ascii` 下仅靠颜色区分。路径相对工作目录显示，终端支持时带链接。行尾是工具做了什么：读取或写入的行数、编辑的 `+N −M`、匹配数、结果数或条目数、命令的输出行数，失败时还有退出码和说明出错的第一行；pi 截断过的结果会显示 `⚠ truncated`。窄终端下先丢耗时，再丢指标，最后裁剪参数——该行永不折行。
+
+Ctrl+o，或点击该行，会在左侧竖轨后换成 pi 自己的完整渲染，内容与 pi 展开工具时相同。`/export` 使用同一套渲染器，因此导出会带上单行视图和可展开的完整视图。
+
+三件事需要知道。pi 会在每个工具行上方留一个空行，任何扩展都去不掉。`display.tools` 的修改只作用于之后出现的行；已在屏幕上的行等 pi 下次重绘时跟随变化，比如 `/reload` 之后。另外，注册了工具渲染器的其他扩展会与本扩展叠加——删掉其中一个，别让两者同时跑（比如 `~/.pi/agent/extensions/` 里残留的旧 `compact-display.ts`）。
+
+模型流式输出 thinking 时，输入框的状态——pi 显示自带 `Working` spinner 的位置——会显示 `Thinking… 4.2s`，从首个 thinking 增量起计，直到首个文本或 tool-call 增量为止。`display.thinking: false` 不动 pi 的状态，模型不流式输出 thinking 时同样不动。
+
 ## 更新与卸载
 
 ```bash
@@ -197,10 +224,13 @@ pi remove git:github.com/ShioMisaka/pi-prism-status-bar
 - **改了设置不生效** —— 运行 `/prism reload` 或重启 pi；非法值回退默认，并合并成一条警告提示。
 - **`Alt+E` 没有反应** —— `e` 带上了 Shift（`Alt+Shift+E` 是另一个按键），或 macOS 终端未开启 *Option as Meta*；两种情况都可用 `/prism enhance`。
 - **`Prompt not applied (draft changed)`** —— 请求运行期间草稿或会话发生了变化，回复被丢弃而不是覆盖你的修改；再按一次 `Alt+E` 即可。
+- **内置工具行没有变紧凑** —— `display.tools` 为 `"off"`，或另一个扩展的工具渲染器叠加在上面（`pi list` 查看已装包；卸掉另一个）。
+- **输入框里没有 `Thinking…`** —— 模型没有流式输出 thinking 增量，或 `display.thinking` 为 `false`。
+- **Σ 没算上 subagent 的消耗** —— pi-subagents 低于 0.22.1，或会话是恢复的：实时计数从本进程开始。
 
 ## tps 测量方式
 
-按每条 assistant 消息、从**首个 delta 到达**起算（排除首 token 延迟），流式期间 text / thinking / tool-call 增量按 `chars / 4` 估算，消息结束时用 provider 的 `usage.output` 校正；短于 0.1 秒的消息不采样；以中止（Esc）或出错收尾的消息同样不采样——其 token 数只是 `chars / 4` 的估算，并非 provider 的真实计数，数字回到上一条完成样本的读数。数字为最近一条消息的 tps，流式中实时跳动，消息结束后定格在它的最终值；`μ` 与 `p95` 为全会话。
+按每条 assistant 消息、从**首个 delta 到达**起算（排除首 token 延迟），流式期间 text / thinking / tool-call 增量按 `chars / 4` 估算，消息结束时用 provider 的 `usage.output` 校正；短于 0.1 秒的消息不采样；首条 delta 恰在 pi 的事件循环从一次停滞中恢复后到达的消息同样不采样——长时间的阻塞停顿，从 footer 自己的计时器晚到即可看出——它的时间戳说明不了模型的速度，数字回到上一条的读数；以中止（Esc）或出错收尾的消息同样不采样——其 token 数只是 `chars / 4` 的估算，并非 provider 的真实计数，数字回到上一条完成样本的读数。数字为最近一条消息的 tps，流式中实时跳动，消息结束后定格在它的最终值；`μ` 与 `p95` 为全会话。
 
 tps 段是一个色块，与身份块一样从主题取色调，底色随最近一条完成消息的速度档位变化——会话首条消息完成前为 accent 色调，流式期间保持不变；`"plain"` 或 `ascii` 图标下为纯文本。它贴在第 1 行右边缘，身份块在左，中间的空隙吃掉剩余宽度。色块在会话首条消息开始流式时出现，之后一直在；此前第 1 行没有空隙，结束在身份块末尾。块内数字右对齐 3 格，从流式开始到结束、数字进位时块宽都不变（≥ 1000 tps 才自然变宽；唯一的例外是 9.95–10 tps 四舍五入成 `10.0` 的边界）。流式期间迷你图显示 N−1 条历史 + 1 格实时，高度按已完成样本的 min–max 冻结；`sparkline: 1` 时没有历史格，首个 delta 到达后末格恒为 `▄`（此前为暗色 `▁`）。
 

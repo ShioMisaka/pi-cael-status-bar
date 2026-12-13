@@ -20,6 +20,7 @@ Dark theme, blocks style, mid-run.
 - **Blocks tinted from the theme** — row 1 is drawn as powerline blocks whose tints come from the theme, so they follow light and dark themes; `"style": "plain"` for text only.
 - **Working-tree status next to the branch** — `(+8 -8·?1)`, read in the background so edits made outside pi show up too.
 - **Tools at a glance** — this run's calls grouped by name and outcome (`✓` / `✗` / `◐` with elapsed); running tools are always listed.
+- **Compact tool rows** — pi's built-in tools each take one line in the transcript, ending in what they did (`212 lines`, `+3 −1`, `14 matches`, `exit 1`) and how long they took; ctrl+o or a click shows pi's own full rendering behind a rail. Tools that bring their own display — subagent cards, questionnaires, MCP tools — are left exactly as they are.
 - **Rainbow thinking level** — the model's highest level, drawn as a bold rainbow.
 - **Cross-platform attention alerts** — synthesized chimes (done / error / question) and tab-title dots (`🟢` / `🔴`) when a run settles, suppressed while background subagents or workflows are running, with zero external dependencies or hard-coded paths.
 - **Prompt enhancement** — `Alt+E` rewrites the editor draft into a clearer prompt in place, with the recent conversation as optional reference; undo restores the original draft.
@@ -43,8 +44,8 @@ Requires pi ≥ 1.7 (verified on 1.7.0) on Node ≥ 22.19.0, `git` on `PATH` (to
 | Row | Contents |
 | --- | --- |
 | 1 Identity | model, thinking level (a bold rainbow on the model's highest level, otherwise the theme color; hidden on models without reasoning), context bar + % (accent → warning → error at `warn` / `danger`), working directory, git branch and — while the tree is dirty — its status `(+8 -8·?1)`: lines added in green and lines deleted in red against HEAD (staged and unstaged together), untracked entries in yellow; zero and unknown counts are left out; and the tps meter, anchored at the row's right edge |
-| 2 Tools | this run's tool calls grouped by name and outcome (`✓` / `✗` / `◐` with elapsed); finished groups fold into `+N` beyond `maxGroups`, running tools are always listed; a tool cut short by Esc is not counted as a failure |
-| 3 Runtime | run status and elapsed, last-turn cache hit rate, LLM turns, session duration, session tool calls, session tokens |
+| 2 Tools | this run's tool calls grouped by name and outcome (`✓` / `✗` / `◐` with elapsed); finished groups fold into `+N` beyond `maxGroups`, running tools are always listed; a tool cut short by Esc is not counted as a failure; while subagents or workflows run in the background, their count (` 2 agents ·  1 workflow`) |
+| 3 Runtime | run status and elapsed, last-turn cache hit rate, LLM turns, session duration, session tool calls, session tokens, including what subagents spend (pi-subagents ≥ 0.22.1) |
 
 Row 1 is drawn as blocks joined by powerline separators. The context, directory and branch blocks are tinted with the color of what they show — the tints come from the theme, so they follow light and dark themes and change with the context threshold — while the model block sits on a fixed slate (`#283447`; `#d0d8e5` under light themes) so it anchors the row. Rows 2 and 3 start one cell in, so every row's icon lines up with the model's. Set `"style": "plain"` for text only — the segments flush left, the tps meter still flush right.
 
@@ -64,6 +65,10 @@ On narrow terminals each row drops its least important segments first — the st
 | Session duration | `nf-md-clock` | `up` |
 | Tools (this run / session) | `nf-md-tools` | `tools` |
 | Session tokens | `nf-md-sigma` | `tok` |
+| Tool row: read / grep / find / ls | `nf-fa-file_text` / `nf-fa-search` / `nf-fa-folder_open_o` / `nf-fa-folder_o` | — |
+| Tool row: edit / write | `nf-fa-pencil_square_o` / `nf-fa-floppy_o` | — |
+| Tool row: bash / powershell | `nf-fa-terminal` / `nf-fa-chevron_right` | — |
+| Background subagents | `nf-fa-users` | — |
 | Block separator | `nf-pl-left_hard_divider` | blocks are off |
 | Block cap | `nf-pl-right_hard_divider` | blocks are off |
 
@@ -98,6 +103,7 @@ Settings live under `piPrism` in `~/.pi/agent/settings.json` (or a project `.pi/
     "cache": { "good": 80, "ok": 50 },
     "tools": { "maxGroups": 4 },
     "tps": { "enabled": true, "sparkline": 12, "stats": "both" },
+    "display": { "tools": "compact", "thinking": true },
     "attention": { "enabled": true, "sound": true, "volume": 100, "title": true },
     "enhance": {
       "enabled": true,
@@ -123,6 +129,8 @@ Settings live under `piPrism` in `~/.pi/agent/settings.json` (or a project `.pi/
 | `tps.enabled` | `true` | boolean | disables measurement and the tps segment |
 | `tps.sparkline` | 12 | 0–24 | sparkline bars (`0` = none) |
 | `tps.stats` | `"both"` | `"both"` \| `"mu"` \| `"p95"` \| `"none"` | which of μ / p95 follow the number |
+| `display.tools` | `"compact"` | `"compact"` \| `"off"` | pi's built-in tools as one-line rows in the transcript; `off` restores pi's own rendering (independent of `piPrism.enabled`) |
+| `display.thinking` | `true` | boolean | the editor frame's working status reads `Thinking… Ns` while the model streams thinking (independent of `piPrism.enabled`) |
 | `attention.enabled` | `true` | boolean | master switch for sounds and tab-title dots (independent of `enabled`) |
 | `attention.sound` | `true` | boolean | play synthesized completion, error and question sounds |
 | `attention.volume` | 100 | 0–100 | sound volume percentage (`0` = muted) |
@@ -179,6 +187,25 @@ With `enhance.context.enabled` (default on), the current branch's most recent co
 
 To draw that status inside the editor's frame, the extension replaces pi's editor with a thin subclass of the class pi builds its own editor from (`CustomEditor`): padding, autocomplete, key handling and undo stay pi's, and the editor is the same one for the whole session, so pi's undo still restores the original draft after a rewrite. The replacement happens only while `piPrism.enhance.enabled` is on, and never when another extension has already replaced the editor — then the status is a rule under the editor instead. An extension that replaces the editor after this one has started takes the frame with it: enhancement still works, only without the status line.
 
+## Compact tool display
+
+pi's eight built-in tools — read, bash, powershell, edit, write, grep, find and ls — each take one line in the transcript while `display.tools` is `"compact"`. Everything else is left exactly as pi draws it, shell included: a tool that brings its own display (pi-subagents' agent cards, questionnaires, to-do lists, MCP tools with a renderer) and a tool without one both keep pi's rendering.
+
+```
+✓  read    src/config.ts:10-40                    212 lines · 30ms
+⠸  bash    sleep 30                                       3s
+✗  bash    npm run build                   exit 1 · 3.1s
+            npm ERR! Failed at the prism@0.6.0 build script.
+```
+
+The mark is the tps meter's own braille frame while the call streams or runs, `✓` once it succeeds and `✗` once it fails. The name is coloured by what the tool does — reads blue, writes a warm orange, commands the theme's terminal colour — and carries a Nerd Font icon under `"icons": "nerd"`; under `ascii` the colour alone tells them apart. Paths are shown relative to the working directory and linked when the terminal supports it. At the right edge is what the tool did: lines read or written, `+N −M` for an edit, matches, results or entries, a command's output lines and, when it failed, its exit code with the first line that says what went wrong; a result pi truncated says `⚠ truncated`. On a narrow terminal the duration goes first, then the metrics, then the arguments are cut — the row never wraps.
+
+Ctrl+o, or a click on the row, replaces it with pi's own full rendering behind a left rail, the same content pi shows for an expanded tool. `/export` uses the same renderers, so an export carries the one-liner with the full view to expand.
+
+Three things to know. pi puts a blank line above every tool row, which no extension can remove. A change to `display.tools` applies to rows that appear afterwards; rows already on screen follow the next time pi redraws them, after `/reload` for instance. And another extension that registers a tool renderer stacks with this one — remove it rather than run both (an old `compact-display.ts` in `~/.pi/agent/extensions/`, for example).
+
+While the model streams thinking, the editor frame's status — where pi shows its own `Working` spinner — reads `Thinking… 4.2s`, counting from the first thinking delta until the first text or tool-call delta. `display.thinking: false` leaves pi's status alone, and so does a model that streams no thinking.
+
 ## Update and uninstall
 
 ```bash
@@ -197,10 +224,13 @@ After an update pi lists the changelog entries newer than the version you last s
 - **Settings changes do not apply** — run `/prism reload` or restart pi; invalid values fall back to the default with a single warning notification.
 - **`Alt+E` does nothing** — the `e` came with Shift (`Alt+Shift+E` is a different key), or on macOS the terminal has not enabled *Option as Meta*; `/prism enhance` works either way.
 - **`Prompt not applied (draft changed)`** — the draft or the session changed while the request ran, so the reply was dropped instead of overwriting your edit; press `Alt+E` again.
+- **Built-in tool rows are not compact** — `display.tools` is `"off"`, or another extension's tool renderer is stacked on top (`pi list` shows the packages; remove the other one).
+- **No `Thinking…` in the editor frame** — the model streams no thinking deltas, or `display.thinking` is `false`.
+- **Σ leaves out what subagents spent** — pi-subagents is older than 0.22.1, or the session was resumed: the live count starts with this process.
 
 ## How tps is measured
 
-Per assistant message, from the **first streamed delta** (so time-to-first-token does not count), text, thinking and tool-call deltas are counted as `chars / 4` tokens while streaming, and the provider's `usage.output` replaces the estimate when the message ends. Messages shorter than 0.1 s are not sampled. A message that ends aborted (Esc) or in error is not sampled either — its token count would be a `chars / 4` guess, not the provider's — and the number falls back to the previous completed sample. The number is the latest message's tps, live while it streams and frozen at its final value once it ends; `μ` and `p95` are session-wide.
+Per assistant message, from the **first streamed delta** (so time-to-first-token does not count), text, thinking and tool-call deltas are counted as `chars / 4` tokens while streaming, and the provider's `usage.output` replaces the estimate when the message ends. Messages shorter than 0.1 s are not sampled. A message whose first delta lands right after pi's event loop resumes from a stall — a long blocking pause, seen from the footer's own timers arriving late — is not a sample either: its timestamps say nothing about the model, and the number falls back to the previous one. A message that ends aborted (Esc) or in error is not sampled either — its token count would be a `chars / 4` guess, not the provider's — and the number falls back to the previous completed sample. The number is the latest message's tps, live while it streams and frozen at its final value once it ends; `μ` and `p95` are session-wide.
 
 The tps segment is a block tinted from the theme like the identity blocks', following the speed tier of the latest completed message — the accent color until the session's first message completes, constant while a message streams; text only under `"plain"` or `ascii` icons. It sits at the right edge of row 1, with the identity blocks at the left and the gap between them taking the rest of the width. The block appears when the session's first message starts streaming and stays from then on; until then row 1 has no gap and ends where the identity blocks do. Numbers inside the block are right-aligned to three cells, so the width holds from stream start to end and when a digit carries (only ≥ 1000 tps widens it naturally, plus the rounding corner where 9.95–10 tps prints `10.0`). While streaming the sparkline shows N−1 completed samples plus one live cell against the completed samples' min–max; at `sparkline: 1` there is no history cell and the single bar is `▄` once a delta arrives (a dim `▁` before it).
 
