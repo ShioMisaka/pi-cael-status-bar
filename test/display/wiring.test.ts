@@ -27,17 +27,15 @@ test("wiring: display registers one resolver; built-ins get the self shell, ever
 	);
 });
 
-test("wiring: the resolver hands out compact rows only in a tui session; a print-mode instance passes pi's renderer through", () => {
-	const tui = harness();
-	tui.fire("session_start");
-	assert.equal(tui.renderers[0]!("read", () => base)?.renderShell, "self");
-	const print = harness();
-	print.ctx.mode = "print";
-	print.fire("session_start");
+test("wiring: the resolver answers from the setting alone, before any session_start has brought the context", () => {
+	// A resumed session renders its rows before pi emits `session_start`, so the resolver cannot wait for the context:
+	// asking for the mode there handed every old row back to pi's rendering.
+	const h = harness();
+	assert.equal(h.renderers[0]!("read", () => base)?.renderShell, "self");
+	const off = harness(() => ({ piPrism: { display: { tools: "off" } } }));
 	assert.equal(
-		print.renderers[0]!("read", () => base),
+		off.renderers[0]!("read", () => base),
 		base,
-		"print mode: exactly what next() returns, never a compact pair",
 	);
 });
 

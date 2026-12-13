@@ -85,10 +85,14 @@ export function createDisplay(deps: DisplayControllerDeps): DisplayController {
 		rows.set(toolCallId, invalidate);
 	};
 
-	// The resolver checks `live()` too, not just the setting: pi may consult renderers outside a tui session (an
-	// export, a print-mode run), and a print-mode Prism instance must hand pi's own renderers back untouched.
+	// The resolver reads the setting alone, never the context: when pi switches sessions it builds this extension's
+	// fresh instance and resolves every row of the resumed session *before* it emits `session_start`, so nothing has
+	// handed over a context yet — a mode check there handed each old row back to pi's own rendering. No gate is
+	// needed: pi consults renderers only where something renders them, the tui chat and /export, never in print mode.
 	pi.registerToolRenderer((toolName, next) =>
-		isBuiltin(toolName) && live() ? builtinRenderers(toolName, next(), { icons, rowRendered }) : next(),
+		isBuiltin(toolName) && getConfig().tools === "compact"
+			? builtinRenderers(toolName, next(), { icons, rowRendered })
+			: next(),
 	);
 
 	return {

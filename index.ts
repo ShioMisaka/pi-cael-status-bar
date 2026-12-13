@@ -53,6 +53,12 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 	const attentionIO = deps.attentionIO ?? SYSTEM_ATTENTION_IO;
 	const enhanceIO = deps.enhanceIO ?? SYSTEM_ENHANCE_IO;
 	let cfg: Config = DEFAULTS;
+	let settingsLoaded = false;
+	// The settings as they are right now. pi resolves a resumed session's rows after this extension has loaded but
+	// before `session_start` loads the settings here, and `pi.getSettings()` cannot be called while the extension is
+	// still loading, so the tool-row resolver reads them itself the first time it is asked.
+	const configNow = (): Config =>
+		settingsLoaded ? cfg : loadConfig((pi.getSettings() as { piPrism?: unknown }).piPrism).cfg;
 	const run = newRun();
 	const tools = newToolState();
 	let tps = new Tps();
@@ -125,8 +131,8 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 		pi,
 		timers,
 		getCtx: () => ctx,
-		getConfig: () => cfg.display,
-		icons: () => cfg.icons,
+		getConfig: () => configNow().display,
+		icons: () => configNow().icons,
 	});
 
 	/** Loads `piPrism` settings and merges any global attention edits persisted in this process. */
@@ -225,6 +231,7 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 		ctx = c;
 		const loaded = loadEffectiveConfig(c);
 		cfg = loaded.cfg;
+		settingsLoaded = true;
 		notifyWarnings(c, loaded.warnings);
 		reset();
 		installFooter();
@@ -362,6 +369,7 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 				enhance.cancel(true);
 				const loaded = loadEffectiveConfig(c);
 				cfg = loaded.cfg;
+				settingsLoaded = true;
 				attention.syncConfig();
 				display.syncConfig();
 				installFooter();
