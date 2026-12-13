@@ -27,6 +27,20 @@ test("wiring: display registers one resolver; built-ins get the self shell, ever
 	);
 });
 
+test("wiring: the resolver hands out compact rows only in a tui session; a print-mode instance passes pi's renderer through", () => {
+	const tui = harness();
+	tui.fire("session_start");
+	assert.equal(tui.renderers[0]!("read", () => base)?.renderShell, "self");
+	const print = harness();
+	print.ctx.mode = "print";
+	print.fire("session_start");
+	assert.equal(
+		print.renderers[0]!("read", () => base),
+		base,
+		"print mode: exactly what next() returns, never a compact pair",
+	);
+});
+
 test("wiring: the animation tick runs only while a built-in tool executes, and redraws that row through its invalidate", () => {
 	const h = harness();
 	h.fire("session_start");
@@ -121,6 +135,9 @@ test("wiring: streaming thinking turns pi's working status into Thinking… Ns, 
 	assert.equal(h.workingMessages.length, 5, "nothing new is said when pi's own message is already back");
 	delta(h, "thinking_delta");
 	h.fire("agent_end", { messages: [{ role: "assistant", stopReason: "aborted" }] }); // Esc mid-thought
+	assert.deepEqual(h.workingMessages.slice(-2), ["Thinking… 0.0s", undefined]);
+	delta(h, "thinking_delta");
+	delta(h, "toolcall_delta"); // tool-call arguments stream: visible output, so pi's status comes back exactly once
 	assert.deepEqual(h.workingMessages.slice(-2), ["Thinking… 0.0s", undefined]);
 });
 

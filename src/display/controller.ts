@@ -85,10 +85,10 @@ export function createDisplay(deps: DisplayControllerDeps): DisplayController {
 		rows.set(toolCallId, invalidate);
 	};
 
+	// The resolver checks `live()` too, not just the setting: pi may consult renderers outside a tui session (an
+	// export, a print-mode run), and a print-mode Prism instance must hand pi's own renderers back untouched.
 	pi.registerToolRenderer((toolName, next) =>
-		isBuiltin(toolName) && getConfig().tools === "compact"
-			? builtinRenderers(toolName, next(), { icons, rowRendered })
-			: next(),
+		isBuiltin(toolName) && live() ? builtinRenderers(toolName, next(), { icons, rowRendered }) : next(),
 	);
 
 	return {

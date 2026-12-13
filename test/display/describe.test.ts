@@ -150,6 +150,19 @@ test("metricsOf: lines, edits, matches, results, entries, exit codes, limits and
 		[paint("dim", "2 lines"), paint("warning", "⚠ truncated")],
 		"pi's own `[Showing lines …]` paragraph is not one of the output lines",
 	);
+	assert.deepEqual(
+		m(
+			"bash",
+			{},
+			text(
+				"npm ERR! Failed at the build script.\n\n[Showing lines 1-2 of 400. Full output saved to /tmp/prism-out]\n\nCommand exited with code 2",
+				{ truncation: { truncated: true } },
+			),
+			true,
+		),
+		[paint("error", "exit 2"), paint("warning", "⚠ truncated")],
+		"on a failed, truncated command the exit code leads and the truncation marker closes the row",
+	);
 	assert.deepEqual(m("read", {}, text("File not found"), true), []);
 	assert.deepEqual(m("grep", {}, text("")), []);
 	assert.deepEqual(m("bash", {}), []);
