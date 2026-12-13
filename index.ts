@@ -8,6 +8,7 @@ import type { TUI } from "@earendil-works/pi-tui";
 import { type AttentionIO, createAttention, SYSTEM_ATTENTION_IO } from "./src/attention/index.ts";
 import { PrismCard } from "./src/card.ts";
 import { type Config, DEFAULTS, loadConfig } from "./src/config.ts";
+import { createDisplay } from "./src/display/index.ts";
 import { createEnhance, type EnhanceIO, SYSTEM_ENHANCE_IO } from "./src/enhance/index.ts";
 import { type FooterHost, footerLines } from "./src/footer.ts";
 import { GIT_POLL_MS, type GitRunner, gitReader, SYSTEM_GIT } from "./src/git.ts";
@@ -120,6 +121,14 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 		getConfig: () => cfg.enhance,
 	});
 
+	const display = createDisplay({
+		pi,
+		timers,
+		getCtx: () => ctx,
+		getConfig: () => cfg.display,
+		icons: () => cfg.icons,
+	});
+
 	/** Loads `piPrism` settings and merges any global attention edits persisted in this process. */
 	const loadEffectiveConfig = (c: ExtensionContext): { cfg: Config; warnings: readonly string[] } => {
 		const loaded = loadConfig((pi.getSettings() as { piPrism?: unknown }).piPrism);
@@ -202,6 +211,7 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 		stopAll();
 		enhance.cancel(false);
 		attention.reset();
+		display.reset();
 		Object.assign(run, newRun());
 		tools.running.clear();
 		tools.done.clear();
@@ -224,6 +234,7 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 		stopAll();
 		enhance.cancel(false);
 		attention.reset();
+		display.reset();
 	});
 	pi.on("agent_start", (_event, c) => {
 		ctx = c;
@@ -254,6 +265,7 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 					: "done";
 		// A run that ended has no running tools whatever the event order; a ◐ must never grow during idle.
 		tools.running.clear();
+		display.clearTools();
 		tps.abort();
 		stopAll();
 		refreshGit();
@@ -266,11 +278,13 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 	pi.on("tool_execution_start", (event, c) => {
 		ctx = c;
 		tools.running.set(event.toolCallId, { name: cleanName(event.toolName), startMs: Date.now() });
+		display.onToolStart(event.toolCallId, event.toolName);
 		repaint();
 	});
 	pi.on("tool_execution_end", (event, c) => {
 		ctx = c;
 		tools.running.delete(event.toolCallId);
+		display.onToolEnd(event.toolCallId);
 		// Tools are what change the tree: read again now rather than waiting for the poll.
 		refreshGit();
 		// A tool cut short by Esc is not a failure; the run status already says "cancelled".
@@ -341,6 +355,7 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 				const loaded = loadEffectiveConfig(c);
 				cfg = loaded.cfg;
 				attention.syncConfig();
+				display.syncConfig();
 				installFooter();
 				enhance.syncEditor(c.ui);
 				notifyWarnings(c, loaded.warnings);

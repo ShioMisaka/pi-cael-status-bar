@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, Theme, ToolRendererResolver } from "@earendil-works/pi-coding-agent";
 import type { EditorTheme, TUI } from "@earendil-works/pi-tui";
 import prism from "../../index.ts";
 import type { AttentionIO, AttentionPatch, PersistResult, SoundKind } from "../../src/attention/index.ts";
@@ -105,6 +105,8 @@ export function harness(settings: () => unknown = () => ({}), options: { branch?
 		readProject: () => projectAttention,
 	};
 	const customCalls: { options: unknown; component: unknown }[] = [];
+	// Every tool-renderer resolver the entry registered, so display tests can resolve rows the way pi would.
+	const renderers: ToolRendererResolver[] = [];
 	// The enhancement flow's fake I/O: every stream call is recorded and the reply is scripted, so a test
 	// can hold a request in flight, resolve it late, or never at all.
 	const enhanceCalls: EnhanceCall[] = [];
@@ -229,6 +231,9 @@ export function harness(settings: () => unknown = () => ({}), options: { branch?
 			) => {
 				shortcuts.set(key, options);
 			},
+			registerToolRenderer: (r: ToolRendererResolver) => {
+				renderers.push(r);
+			},
 			getSettings: () => settings(),
 			getSessionName: () => sessionName,
 		} as unknown as ExtensionAPI,
@@ -246,6 +251,7 @@ export function harness(settings: () => unknown = () => ({}), options: { branch?
 		intervals,
 		timeouts,
 		renders,
+		renderers,
 		toasts,
 		titles,
 		sounds,

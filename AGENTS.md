@@ -8,7 +8,7 @@ Rules a fresh session needs before touching this repo. Everything here is someth
 - No runtime dependencies. The package has only peer dependencies; keep it that way.
 - `!` non-null assertions and nested ternaries are allowed (Biome and pi-lens both turn those rules off). So are the optional-property spread `...(x ? { x } : {})` and five-parameter signatures such as `fit()` and `row1()`; and `unknown` plus `typeof` is how `loadConfig`, the attention persistence and the session readers decode what they are handed — `.pi-lens.json` turns those pi-lens rules off (the decoding ones only for those modules), along with `large-class`, which flags every class that has a method. Do not refactor any of these away to satisfy a linter.
 - Side effects go through injection: `prism(pi, deps = {})` in `index.ts` accepts `Partial<PrismDeps>` (`timers`, `git`, `attentionIO`, `enhanceIO`, each defaulting to its `SYSTEM_*` implementation), and tests pass fakes through `test/support/harness.ts`. A new boundary follows that shape.
-- Each subsystem (`src/tps/`, `src/attention/`, `src/enhance/`) exposes one facade (`index.ts`) and keeps its boundary rules enforced by `test/<subsystem>/boundaries.test.ts`; nothing outside a subsystem imports its internal files directly.
+- Each subsystem (`src/tps/`, `src/attention/`, `src/enhance/`, `src/display/`) exposes one facade (`index.ts`) and keeps its boundary rules enforced by `test/<subsystem>/boundaries.test.ts`; nothing outside a subsystem imports its internal files directly.
 - Comments explain *why* — the pi quirk, the bug a line prevents, the invariant a cache keys on — in full sentences, never what the code does. `index.ts` is the model.
 
 ## Tests
@@ -22,7 +22,7 @@ Rules a fresh session needs before touching this repo. Everything here is someth
 - **A new setting**: `RANGES`, `DEFAULTS` and `loadConfig` in `src/config.ts` → the Configure table in `README.md` → the same table in `README_zh.md` → a line under `[Unreleased]` in `CHANGELOG.md` → `test/config.test.ts`. Only the first is compiler-checked.
 - **Any `README.md` change**: make it in `README_zh.md` too. Nothing tests that the two agree.
 - **A new file that must ship**: add it to `files` in `package.json`. `.ts` files under `src/` are enumerated by `test/pack.test.ts`; anything else is not.
-- **New session state in `index.ts` or feature controllers**: `reset()` runs on `session_start`; `/prism reload` keeps running state (such as tps history, active subagents, and measurements in flight) unless explicitly cancelled or synced on the reload path (e.g. `enhance.cancel(true)`, `attention.syncConfig()`).
+- **New session state in `index.ts` or feature controllers**: `reset()` runs on `session_start`; `/prism reload` keeps running state (such as tps history, active subagents, measurements in flight, and the display's animation tick) unless explicitly cancelled or synced on the reload path (e.g. `enhance.cancel(true)`, `attention.syncConfig()`, `display.syncConfig()`).
 - **Anything a user can see**: a line under `[Unreleased]` in `CHANGELOG.md`.
 
 ## Commits, branches, releases

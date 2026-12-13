@@ -149,11 +149,11 @@ test("wiring: a run drives rows, timers and status end to end", (t: TestContext)
 	h.fire("tool_execution_start", { toolCallId: "t1", toolName: "bash" });
 	assert.equal(rowWith(h.rows(), /bash/), `${LEAD}${TOOLS}  ◐ bash 0.0s`);
 	assert.equal(rowWith(h.rows(), /turns/), `${LEAD}${RUN}  ◐ 3.0s · turns 2`);
-	// Streaming: a 200 ms spinner timer joins the 1 s one and asks for repaints.
+	// Streaming: a 200 ms spinner timer joins the 1 s one and asks for repaints; the second 200 ms timer is the tool row's animation tick (bash is in flight).
 	h.fire("message_start", { message: { role: "assistant" } });
 	assert.deepEqual(
 		[...h.intervals.values()].map((i) => i.ms),
-		[GIT_POLL_MS, 1000, 200],
+		[GIT_POLL_MS, 1000, 200, 200],
 	);
 	t.mock.timers.tick(1000);
 	h.fire("message_update", {
@@ -172,12 +172,16 @@ test("wiring: a run drives rows, timers and status end to end", (t: TestContext)
 	h.fire("message_end", { message: { role: "assistant", usage: { output: 100 } } });
 	assert.deepEqual(
 		[...h.intervals.values()].map((i) => i.ms),
-		[GIT_POLL_MS, 1000],
+		[GIT_POLL_MS, 1000, 200],
 	);
 	assert.equal(rowWith(h.rows(), /μ/), withTps(`${ARROW_L} ⣿ ···········▄  50 tps · μ  50 · p95  50 `));
 	assert.equal(rowStarting(h.rows(), `${LEAD}${RUN}`), `${LEAD}${RUN}  ◐ 6.0s · turns 2`);
 	t.mock.timers.tick(2000);
 	h.fire("tool_execution_end", { toolCallId: "t1", toolName: "bash", result: "", isError: false });
+	assert.deepEqual(
+		[...h.intervals.values()].map((i) => i.ms),
+		[GIT_POLL_MS, 1000],
+	);
 	assert.equal(rowWith(h.rows(), /bash/), `${LEAD}${TOOLS}  ✓ bash ×1`);
 	h.fire("agent_end", { messages: [{ role: "assistant", stopReason: "stop" }] });
 	assert.equal(h.intervals.size, 1, "the run's timers are gone; the footer's poll stays");
