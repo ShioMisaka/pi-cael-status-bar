@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Theme } from "@earendil-works/pi-coding-agent";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { durationText, frameAt, type HeaderInput, headerLine, noteLine, SPIN } from "../../src/display/layout.ts";
-import { plainBrush } from "../../src/theme.ts";
 import { LOOK } from "../support/display.ts";
 import { FILE, paint, plain, T } from "../support/theme.ts";
 
@@ -12,14 +10,14 @@ const base = (o: Partial<HeaderInput>): HeaderInput => ({
 	now: 0,
 	tool: "read",
 	icons: "nerd",
-	summary: paint("accent", "src/config.ts"),
+	summary: paint("dim", "src/config.ts"),
 	metrics: [],
 	elapsedMs: undefined,
 	durationMs: undefined,
 	pad: 1,
 	...o,
 });
-const summary = `${paint("accent", "src/config.ts")}${paint("warning", ":10-40")}`;
+const summary = `${paint("dim", "src/config.ts")}${paint("dim", ":10-40")}`;
 const head = ` ✓ ${FILE} read  src/config.ts:10-40 `; // 31 cells: the row's left part up to and including its trailing space
 
 test("frameAt: the braille frame follows the clock, 200 ms each, wrapping at ten", () => {
@@ -36,9 +34,10 @@ test("durationText: whole milliseconds under a second, the footer's format from 
 test("headerLine: mark, icon, padded name and summary on the left; metrics and duration right-aligned", () => {
 	const line = headerLine(base({ summary, metrics: [paint("dim", "212 lines")], durationMs: 30 }), LOOK, 80);
 	assert.equal(plain(line), `${head}${" ".repeat(80 - 31 - 16)}212 lines · 30ms`);
+	// The icon in the terminal's own colour, the name bold, everything after it dim.
 	assert.ok(
 		line.includes(
-			` ${paint("success", "✓")} ${paint("mdLink", FILE)} ${T.bold(paint("mdLink", "read "))} ${paint("accent", "src/config.ts")}${paint("warning", ":10-40")}`,
+			` ${paint("success", "✓")} ${FILE} ${T.bold("read ")} ${paint("dim", "src/config.ts")}${paint("dim", ":10-40")}`,
 		),
 	);
 	assert.ok(line.includes(`${paint("dim", "212 lines")}${paint("dim", " · ")}${paint("dim", "30ms")}`));
@@ -54,10 +53,10 @@ test("headerLine: a running row shows the clock's frame and its elapsed time in 
 	assert.equal(headerLine(base({ mark: "fail" }), LOOK, 80).includes(paint("error", "✗")), true);
 });
 
-test("headerLine: ascii icons drop the glyph and keep the family colour on the name; longer names are not padded", () => {
+test("headerLine: ascii icons drop the glyph and the name stays bold; longer names are not padded", () => {
 	const ascii = headerLine(base({ icons: "ascii" }), LOOK, 80);
 	assert.ok(plain(ascii).startsWith(" ✓ read  src/config.ts"));
-	assert.ok(ascii.includes(T.bold(paint("mdLink", "read "))));
+	assert.ok(ascii.includes(` ${paint("success", "✓")} ${T.bold("read ")} `));
 	assert.ok(plain(headerLine(base({ tool: "powershell" }), LOOK, 80)).includes("powershell src"));
 });
 
@@ -72,24 +71,9 @@ test("headerLine: narrows by dropping the duration, then the metrics, then cutti
 });
 
 test("headerLine: wide characters count as two cells", () => {
-	const line = headerLine(base({ summary: paint("accent", "文档/配置.md") }), LOOK, 12);
+	const line = headerLine(base({ summary: paint("dim", "文档/配置.md") }), LOOK, 12);
 	assert.ok(visibleWidth(line) <= 12);
 	assert.ok(plain(line).endsWith("…"));
-});
-
-test("headerLine: a theme that lacks a token colours the name muted instead of failing the row", () => {
-	const stingy = {
-		...T,
-		fg: (tok: string, s: string) => {
-			// muted stays allowed: it is the token safeFg itself paints the fallback with, so a theme that
-			// refused muted could not render any fallback at all and the row could not be checked.
-			if (!["accent", "dim", "success", "muted"].includes(tok)) throw new Error("Unknown theme color");
-			return T.fg(tok as never, s);
-		},
-	} as unknown as Theme;
-	assert.ok(
-		headerLine(base({}), { ...LOOK, brush: plainBrush(stingy) }, 80).includes(T.bold(paint("muted", "read "))),
-	);
 });
 
 test("noteLine: indented under the summary and cut to the width; nothing when there is no room", () => {

@@ -57,11 +57,7 @@ test("renderer: the result slot hands the header its metrics and error note; col
 	const lines = header.render(80);
 	assert.equal(plain(lines[0]!), ` ✗ ${TERM} bash  npm run build${" ".repeat(43)}exit 1 · 3.1s`);
 	assert.equal(plain(lines[1]!), `${" ".repeat(11)}npm ERR! Failed at the prism@0.6.0 build script.`);
-	assert.ok(
-		lines[0]!.includes(
-			`${paint("error", "✗")} ${paint("bashMode", TERM)} ${T.bold(paint("bashMode", "bash "))} ${T.bold(paint("toolTitle", "npm run build"))}`,
-		),
-	);
+	assert.ok(lines[0]!.includes(`${paint("error", "✗")} ${TERM} ${T.bold("bash ")} ${paint("dim", "npm run build")}`));
 	assert.ok(lines.every((l) => l.endsWith("\x1b[0m")));
 });
 

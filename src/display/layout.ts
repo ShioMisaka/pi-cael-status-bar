@@ -2,8 +2,8 @@ import { truncateToWidth } from "@earendil-works/pi-tui";
 import type { Config } from "../config.ts";
 import { fit, type Seg, seg } from "../segments.ts";
 import { fmtDuration } from "../text.ts";
-import { type Builtin, familyOf, toolIcon } from "./classify.ts";
-import { familyColor, type Look } from "./describe.ts";
+import { type Builtin, toolIcon } from "./classify.ts";
+import type { Look } from "./describe.ts";
 
 // A row animates by the clock alone: pi re-renders a tool line on every argument delta and on every
 // `invalidate()` from the controller's tick, so the frame a render shows is `frameAt(now)` for whatever
@@ -48,7 +48,6 @@ export interface HeaderInput {
 }
 
 export function headerLine(h: HeaderInput, look: Look, width: number): string {
-	const colour = familyColor(familyOf(h.tool), look);
 	const icon = toolIcon(h.tool, h.icons);
 	const mark =
 		h.mark === "running"
@@ -56,13 +55,15 @@ export function headerLine(h: HeaderInput, look: Look, width: number): string {
 			: h.mark === "fail"
 				? look.brush.fg("error", "✗")
 				: look.brush.fg("success", "✓");
+	// The name is the row's one bright piece — bold, in the terminal's own colour, the icon beside it plain — and
+	// everything after it arrives dim from `describe.ts`, so a row sits back from the assistant's reply above it.
 	// The name pads to five cells so read's summary and bash's start on the same column; a longer name is itself.
 	const left =
 		" ".repeat(h.pad) +
 		mark +
 		" " +
-		(icon === "" ? "" : `${colour(icon)} `) +
-		look.brush.bold(colour(h.tool.padEnd(5))) +
+		(icon === "" ? "" : `${icon} `) +
+		look.brush.bold(h.tool.padEnd(5)) +
 		(h.summary === "" ? "" : ` ${h.summary}`) +
 		" ";
 	const right: Seg[] = [];

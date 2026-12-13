@@ -67,7 +67,7 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
 | 会话 tokens | `nf-md-sigma` | `tok` |
 | 工具行：read / grep / find / ls | `nf-fa-file_text` / `nf-fa-search` / `nf-fa-folder_open_o` / `nf-fa-folder_o` | — |
 | 工具行：edit / write | `nf-fa-pencil_square_o` / `nf-fa-floppy_o` | — |
-| 工具行：bash / powershell | `nf-fa-terminal` / `nf-fa-chevron_right` | — |
+| 工具行：bash / powershell | `nf-cod-terminal_bash` / `nf-fa-chevron_right` | — |
 | 后台 subagent | `nf-fa-users` | — |
 | 色块分隔符 | `nf-pl-left_hard_divider` | 色块关闭 |
 | 色块端帽 | `nf-pl-right_hard_divider` | 色块关闭 |
@@ -193,12 +193,12 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
 
 ```
  ✓  read  src/config.ts:10-40                     212 lines · 30ms
- ⠸  bash  sleep 30                                            3.0s
- ✗  bash  npm run build                              exit 1 · 3.1s
+ ⠸  bash  sleep 30                                            3.0s
+ ✗  bash  npm run build                              exit 1 · 3.1s
            npm ERR! Failed at the prism@0.6.0 build script.
 ```
 
-行首的标记在调用流式或运行期间是 tps 仪表同款的盲文动画帧，成功后是 `✓`，失败后是 `✗`。工具名按工具的类别着色——读取类蓝色、写入类暖橙色、命令类用主题的终端色——`"icons": "nerd"` 下还带 Nerd Font 图标；`ascii` 下仅靠颜色区分。路径相对工作目录显示，终端支持时带链接。行尾是工具做了什么：读取或写入的行数、编辑的 `+N −M`、匹配数、结果数或条目数、命令的输出行数，失败时还有退出码和说明出错的第一行；pi 截断过的结果会显示 `⚠ truncated`。窄终端下先丢耗时，再丢指标，最后裁剪参数——该行永不折行。
+行首的标记在调用流式或运行期间是 tps 仪表同款的盲文动画帧，成功后是 `✓`，失败后是 `✗`。工具名用终端默认颜色加粗，`"icons": "nerd"` 下带 Nerd Font 图标（`ascii` 下没有图标）；后面的路径或命令用灰色淡化，让工具行像是回复下面的附属信息，而不是对话的一部分。路径相对工作目录显示，终端支持时带链接。行尾是工具做了什么：读取或写入的行数、编辑的 `+N −M`、匹配数、结果数或条目数、命令的输出行数，失败时还有退出码和说明出错的第一行；pi 截断过的结果会显示 `⚠ truncated`。窄终端下先丢耗时，再丢指标，最后裁剪参数——该行永不折行。
 
 Ctrl+o，或点击该行，会在左侧竖轨后换成 pi 自己的完整渲染，内容与 pi 展开工具时相同。`/export` 使用同一套渲染器，因此导出会带上单行视图和可展开的完整视图。
 

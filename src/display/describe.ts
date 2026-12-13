@@ -1,9 +1,8 @@
 import { isAbsolute, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { ThemeAppearance } from "@earendil-works/pi-coding-agent";
-import { type Color, hyperlink, rgbColor } from "@earendil-works/pi-tui";
+import { hyperlink } from "@earendil-works/pi-tui";
 import type { Brush } from "../theme.ts";
-import type { Builtin, Family } from "./classify.ts";
+import type { Builtin } from "./classify.ts";
 
 // The compact rows re-implement the slivers of pi's own renderers that name a call's arguments and count a result,
 // because this package never imports pi's values. pi's rules are the source of truth, applied to the `unknown` pi
@@ -12,23 +11,9 @@ import type { Builtin, Family } from "./classify.ts";
 /** How the row paints its pieces: the theme's brushes plus where the session runs, so paths can be shortened. */
 export interface Look {
 	brush: Brush;
-	appearance: ThemeAppearance;
 	hyperlinks: boolean;
 	cwd: string;
 	home: string;
-}
-
-/** Writes change files, a family colour of their own: a fixed warm orange per appearance, not a theme token. */
-// pi-lens-ignore: no-known-value-widening — the Record annotation is the exported contract: a colour for every appearance, not a narrower literal.
-export const WRITE_COLOR: Record<ThemeAppearance, Color> = {
-	dark: rgbColor(0xf0, 0xa3, 0x5e),
-	light: rgbColor(0xb4, 0x5f, 0x2d),
-};
-
-/** Reads take the link colour, commands the terminal colour, writes the fixed warm colour. */
-export function familyColor(family: Family, look: Look): (text: string) => string {
-	if (family === "write") return (text) => look.brush.color(WRITE_COLOR[look.appearance], text);
-	return (text) => look.brush.fg(family === "read" ? "mdLink" : "bashMode", text);
 }
 
 const INVALID_ARG = "[invalid arg]";
@@ -44,12 +29,12 @@ const shortenHome = (absolute: string, home: string): string => {
 export function pathText(raw: unknown, look: Look, empty = "..."): string {
 	// While the arguments stream there is no path yet, and an empty string means the model gave none; anything else
 	// non-string is a malformed call, which pi marks in the error colour.
-	if (raw === undefined || raw === null || raw === "") return look.brush.fg("toolOutput", empty);
+	if (raw === undefined || raw === null || raw === "") return look.brush.fg("dim", empty);
 	if (typeof raw !== "string") return look.brush.fg("error", INVALID_ARG);
 	const absolute = resolve(look.cwd, raw);
 	const fromCwd = relative(look.cwd, absolute);
 	const insideCwd = fromCwd !== "" && !fromCwd.startsWith("..") && !isAbsolute(fromCwd);
-	const painted = look.brush.fg("accent", insideCwd ? fromCwd : shortenHome(absolute, look.home));
+	const painted = look.brush.fg("dim", insideCwd ? fromCwd : shortenHome(absolute, look.home));
 	// The link always points at the absolute path, even when the visible label is shortened.
 	return look.hyperlinks ? hyperlink(painted, pathToFileURL(absolute).href) : painted;
 }
@@ -78,7 +63,7 @@ const argsOf = (args: unknown): Record<string, unknown> =>
 const shellSummary = (a: Record<string, unknown>, look: Look): string => {
 	const command = typeof a.command === "string" ? a.command : "";
 	const lines = command.split("\n");
-	const parts = [look.brush.bold(look.brush.fg("toolTitle", lines[0] ?? ""))];
+	const parts = [look.brush.fg("dim", lines[0] ?? "")];
 	// The ⋯ stands in for the rest of a multi-line command, and pi shows a set timeout after it.
 	if (lines.length > 1) parts.push(` ${look.brush.fg("dim", "⋯")}`);
 	if (a.timeout != null) parts.push(` ${look.brush.fg("muted", `(timeout ${String(a.timeout)}s)`)}`);
@@ -88,24 +73,27 @@ const shellSummary = (a: Record<string, unknown>, look: Look): string => {
 const grepSummary = (a: Record<string, unknown>, look: Look): string => {
 	const pattern = typeof a.pattern === "string" ? a.pattern : "";
 	const glob = typeof a.glob === "string" && a.glob !== "" ? a.glob : "";
-	let text =
-		look.brush.fg("accent", `/${pattern}/`) + look.brush.fg("toolOutput", " in ") + pathText(a.path, look, ".");
-	if (glob) text += look.brush.fg("toolOutput", ` (${glob})`);
-	if (a.limit != null) text += look.brush.fg("toolOutput", ` limit ${String(a.limit)}`);
+	let text = look.brush.fg("dim", `/${pattern}/`) + look.brush.fg("dim", " in ") + pathText(a.path, look, ".");
+	if (glob) text += look.brush.fg("dim", ` (${glob})`);
+	if (a.limit != null) text += look.brush.fg("dim", ` limit ${String(a.limit)}`);
 	return text;
 };
 
 const searchSummary = (tool: "find" | "ls", a: Record<string, unknown>, look: Look): string => {
 	const head =
 		tool === "find"
-			? look.brush.fg("accent", typeof a.pattern === "string" ? a.pattern : "") +
-				look.brush.fg("toolOutput", " in ") +
+			? look.brush.fg("dim", typeof a.pattern === "string" ? a.pattern : "") +
+				look.brush.fg("dim", " in ") +
 				pathText(a.path, look, ".")
 			: pathText(a.path, look, ".");
-	return head + (a.limit != null ? look.brush.fg("toolOutput", ` (limit ${String(a.limit)})`) : "");
+	return head + (a.limit != null ? look.brush.fg("dim", ` (limit ${String(a.limit)})`) : "");
 };
 
-/** The one-line argument summary of a call: pi's collapsed header, with paths shortened so the row fits. */
+/** The one-line argument summary of a call: pi's collapsed header, with paths shortened so the row fits.
+ *
+ * Every piece of it is dim: the assistant's reply is the bright thing on screen, and a tool row that matched it in
+ * brightness read as part of the conversation instead of as furniture under it. The bold name is the one exception,
+ * and the layout paints that. */
 export function callSummary(tool: Builtin, args: unknown, look: Look): string {
 	const a = argsOf(args);
 	switch (tool) {
@@ -114,7 +102,7 @@ export function callSummary(tool: Builtin, args: unknown, look: Look): string {
 			return shellSummary(a, look);
 		case "read": {
 			const range = lineRange(a.offset, a.limit);
-			return pathText(a.file_path ?? a.path, look) + (range ? look.brush.fg("warning", range) : "");
+			return pathText(a.file_path ?? a.path, look) + (range ? look.brush.fg("dim", range) : "");
 		}
 		case "edit":
 			return pathText(a.file_path ?? a.path, look);

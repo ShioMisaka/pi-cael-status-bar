@@ -151,7 +151,6 @@ const railFor = (ctx: RenderContext, inner: Component, theme: Theme): Rail => {
 export function makeLook(theme: Theme, cwd: string): Look {
 	return {
 		brush: plainBrush(theme),
-		appearance: theme.appearance,
 		hyperlinks: getCapabilities().hyperlinks,
 		cwd,
 		home: homedir(),

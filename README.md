@@ -67,7 +67,7 @@ On narrow terminals each row drops its least important segments first — the st
 | Session tokens | `nf-md-sigma` | `tok` |
 | Tool row: read / grep / find / ls | `nf-fa-file_text` / `nf-fa-search` / `nf-fa-folder_open_o` / `nf-fa-folder_o` | — |
 | Tool row: edit / write | `nf-fa-pencil_square_o` / `nf-fa-floppy_o` | — |
-| Tool row: bash / powershell | `nf-fa-terminal` / `nf-fa-chevron_right` | — |
+| Tool row: bash / powershell | `nf-cod-terminal_bash` / `nf-fa-chevron_right` | — |
 | Background subagents | `nf-fa-users` | — |
 | Block separator | `nf-pl-left_hard_divider` | blocks are off |
 | Block cap | `nf-pl-right_hard_divider` | blocks are off |
@@ -193,12 +193,12 @@ pi's eight built-in tools — read, bash, powershell, edit, write, grep, find an
 
 ```
  ✓  read  src/config.ts:10-40                     212 lines · 30ms
- ⠸  bash  sleep 30                                            3.0s
- ✗  bash  npm run build                              exit 1 · 3.1s
+ ⠸  bash  sleep 30                                            3.0s
+ ✗  bash  npm run build                              exit 1 · 3.1s
            npm ERR! Failed at the prism@0.6.0 build script.
 ```
 
-The mark is the tps meter's own braille frame while the call streams or runs, `✓` once it succeeds and `✗` once it fails. The name is coloured by what the tool does — reads blue, writes a warm orange, commands the theme's terminal colour — and carries a Nerd Font icon under `"icons": "nerd"`; under `ascii` the colour alone tells them apart. Paths are shown relative to the working directory and linked when the terminal supports it. At the right edge is what the tool did: lines read or written, `+N −M` for an edit, matches, results or entries, a command's output lines and, when it failed, its exit code with the first line that says what went wrong; a result pi truncated says `⚠ truncated`. On a narrow terminal the duration goes first, then the metrics, then the arguments are cut — the row never wraps.
+The mark is the tps meter's own braille frame while the call streams or runs, `✓` once it succeeds and `✗` once it fails. The name is bold in the terminal's own colour and carries a Nerd Font icon under `"icons": "nerd"` (`ascii` has none); the path or command after it is dimmed, so a row reads as furniture under the conversation rather than part of it. Paths are shown relative to the working directory and linked when the terminal supports it. At the right edge is what the tool did: lines read or written, `+N −M` for an edit, matches, results or entries, a command's output lines and, when it failed, its exit code with the first line that says what went wrong; a result pi truncated says `⚠ truncated`. On a narrow terminal the duration goes first, then the metrics, then the arguments are cut — the row never wraps.
 
 Ctrl+o, or a click on the row, replaces it with pi's own full rendering behind a left rail, the same content pi shows for an expanded tool. `/export` uses the same renderers, so an export carries the one-liner with the full view to expand.
 

@@ -2,28 +2,20 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import type { Builtin } from "../../src/display/classify.ts";
-import {
-	callSummary,
-	errorNote,
-	familyColor,
-	lineRange,
-	metricsOf,
-	pathText,
-	type ResultLike,
-} from "../../src/display/describe.ts";
+import { callSummary, errorNote, lineRange, metricsOf, pathText, type ResultLike } from "../../src/display/describe.ts";
 import { LOOK } from "../support/display.ts";
-import { paint, plain, rgb, T } from "../support/theme.ts";
+import { paint, plain } from "../support/theme.ts";
 
 const text = (body: string, details?: unknown): ResultLike => ({ content: [{ type: "text", text: body }], details });
 
-test("pathText: relative to cwd inside it, ~ under home, absolute elsewhere; accent-coloured; empty and invalid arguments", () => {
-	assert.equal(pathText("/home/me/.pi/src/x.ts", LOOK), paint("accent", "src/x.ts"));
-	assert.equal(pathText("src/x.ts", LOOK), paint("accent", "src/x.ts"));
-	assert.equal(pathText("/home/me/other/y.md", LOOK), paint("accent", "~/other/y.md"));
-	assert.equal(pathText("/etc/hosts", LOOK), paint("accent", "/etc/hosts"));
-	assert.equal(pathText("", LOOK), paint("toolOutput", "..."));
-	assert.equal(pathText("", LOOK, "."), paint("toolOutput", "."));
-	assert.equal(pathText(undefined, LOOK), paint("toolOutput", "..."), "arguments still streaming: no path yet");
+test("pathText: relative to cwd inside it, ~ under home, absolute elsewhere, all dim so the row sits back from the reply; empty and invalid arguments", () => {
+	assert.equal(pathText("/home/me/.pi/src/x.ts", LOOK), paint("dim", "src/x.ts"));
+	assert.equal(pathText("src/x.ts", LOOK), paint("dim", "src/x.ts"));
+	assert.equal(pathText("/home/me/other/y.md", LOOK), paint("dim", "~/other/y.md"));
+	assert.equal(pathText("/etc/hosts", LOOK), paint("dim", "/etc/hosts"));
+	assert.equal(pathText("", LOOK), paint("dim", "..."));
+	assert.equal(pathText("", LOOK, "."), paint("dim", "."));
+	assert.equal(pathText(undefined, LOOK), paint("dim", "..."), "arguments still streaming: no path yet");
 	assert.equal(pathText(42, LOOK), paint("error", "[invalid arg]"));
 });
 
@@ -51,49 +43,39 @@ test("lineRange: pi's formatReadLineRange rules, reimplemented because this pack
 	);
 });
 
-test("familyColor: reads blue, writes the fixed warm colour by appearance, commands the theme's terminal colour", () => {
-	assert.equal(familyColor("read", LOOK)("x"), paint("mdLink", "x"));
-	assert.equal(familyColor("command", LOOK)("x"), paint("bashMode", "x"));
-	assert.equal(familyColor("write", LOOK)("x"), `${rgb("#f0a35e")}x\x1b[39m`);
-	assert.equal(familyColor("write", { ...LOOK, appearance: "light" })("x"), `${rgb("#b45f2d")}x\x1b[39m`);
-});
-
-test("callSummary: each tool's argument summary in pi's colours", () => {
+test("callSummary: each tool's argument summary, every piece of it dim", () => {
 	const s = (tool: "read", args: unknown) => callSummary(tool, args, LOOK);
 	assert.equal(
 		s("read", { path: "src/config.ts", offset: 10, limit: 40 }),
-		`${paint("accent", "src/config.ts")}${paint("warning", ":10-49")}`,
+		`${paint("dim", "src/config.ts")}${paint("dim", ":10-49")}`,
 	);
-	assert.equal(s("read", { file_path: "/home/me/.pi/index.ts" }), paint("accent", "index.ts"));
-	assert.equal(s("read", "not an object"), paint("toolOutput", "..."));
-	assert.equal(callSummary("bash", { command: "npm test" }, LOOK), T.bold(paint("toolTitle", "npm test")));
+	assert.equal(s("read", { file_path: "/home/me/.pi/index.ts" }), paint("dim", "index.ts"));
+	assert.equal(s("read", "not an object"), paint("dim", "..."));
+	assert.equal(callSummary("bash", { command: "npm test" }, LOOK), paint("dim", "npm test"));
 	assert.equal(
 		callSummary("bash", { command: "npm test\nnpm run lint", timeout: 30 }, LOOK),
-		`${T.bold(paint("toolTitle", "npm test"))} ${paint("dim", "⋯")} ${paint("muted", "(timeout 30s)")}`,
+		`${paint("dim", "npm test")} ${paint("dim", "⋯")} ${paint("muted", "(timeout 30s)")}`,
 	);
 	assert.equal(plain(callSummary("bash", { command: "" }, LOOK)), "");
-	assert.equal(callSummary("write", { file_path: "index.ts" }, LOOK), paint("accent", "index.ts"));
+	assert.equal(callSummary("write", { file_path: "index.ts" }, LOOK), paint("dim", "index.ts"));
 	// pi's write schema names the parameter `path`; the tolerant read keeps a file_path-shaped call working too.
-	assert.equal(callSummary("write", { path: "index.ts" }, LOOK), paint("accent", "index.ts"));
+	assert.equal(callSummary("write", { path: "index.ts" }, LOOK), paint("dim", "index.ts"));
 	assert.equal(
 		callSummary("grep", { pattern: "TODO", path: "src", glob: "*.ts", limit: 50 }, LOOK),
-		`${paint("accent", "/TODO/")}${paint("toolOutput", " in ")}${paint("accent", "src")}${paint("toolOutput", " (*.ts)")}${paint("toolOutput", " limit 50")}`,
+		`${paint("dim", "/TODO/")}${paint("dim", " in ")}${paint("dim", "src")}${paint("dim", " (*.ts)")}${paint("dim", " limit 50")}`,
 	);
 	assert.equal(
 		callSummary("find", { pattern: "*.test.ts", path: "", limit: 10 }, LOOK),
-		`${paint("accent", "*.test.ts")}${paint("toolOutput", " in ")}${paint("toolOutput", ".")}${paint("toolOutput", " (limit 10)")}`,
+		`${paint("dim", "*.test.ts")}${paint("dim", " in ")}${paint("dim", ".")}${paint("dim", " (limit 10)")}`,
 	);
-	assert.equal(
-		callSummary("grep", {}, LOOK),
-		`${paint("accent", "//")}${paint("toolOutput", " in ")}${paint("toolOutput", ".")}`,
-	);
+	assert.equal(callSummary("grep", {}, LOOK), `${paint("dim", "//")}${paint("dim", " in ")}${paint("dim", ".")}`);
 	assert.equal(
 		callSummary("ls", { path: "docs", limit: 5 }, LOOK),
-		`${paint("accent", "docs")}${paint("toolOutput", " (limit 5)")}`,
+		`${paint("dim", "docs")}${paint("dim", " (limit 5)")}`,
 	);
 	assert.equal(
 		callSummary("ls", { path: "docs", limit: null }, LOOK),
-		paint("accent", "docs"),
+		paint("dim", "docs"),
 		"a null limit is an omitted argument, not `limit null`",
 	);
 });
