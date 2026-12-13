@@ -105,3 +105,64 @@ test("Tps.view: a per-render snapshot — live while streaming, the history by r
 	assert.deepEqual(v, { streaming: false, live: null, spark: [100], mu: 100, p95: 100 });
 	assert.equal(v.spark, t.spark, "the view hands out the sampler's own buffer, not a copy");
 });
+
+test("Tps.beat: the first beat only sets the baseline; a tick later than its period plus 500ms marks a stall, whenever it happens", () => {
+	const t = new Tps(5);
+	t.beat(1000, 1000);
+	t.beat(2600, 1000); // 1600 ms after the baseline for a 1 s timer: a stall, though nothing streams yet
+	t.start(2700); // the message begins inside the resume window
+	t.delta(400, 2900);
+	assert.equal(t.live(4000), null, "a suspect message reads --");
+	assert.equal(t.end(100, 5000), undefined, "and is not a sample");
+	assert.deepEqual([t.all.length, t.spark.length], [0, 0]);
+});
+
+test("Tps.beat: exactly period plus 500ms is on time, and a stall older than the resume window does not taint the next message", () => {
+	const t = new Tps(5);
+	t.beat(0, 200);
+	t.start(0);
+	t.beat(700, 200); // gap 700 = 200 + 500: on time
+	t.delta(400, 750);
+	assert.equal(t.live(1750), 100);
+	assert.equal(t.end(100, 1750), 100);
+	t.start(2600);
+	t.delta(400, 2700);
+	assert.equal(t.end(100, 3700), 100);
+	t.beat(6000, 1000); // gap 5300 for a 1 s timer: a stall at 6000
+	t.start(7500); // a message that begins 1.5 s later is not tainted
+	t.delta(400, 7600);
+	assert.equal(t.end(100, 8600), 100);
+	assert.deepEqual(t.spark, [100, 100, 100]);
+});
+
+test("Tps.beat: a stall after the first delta is no reason to doubt the message — blocked time is streaming time", () => {
+	const t = new Tps(5);
+	t.beat(0, 1000);
+	t.start(100);
+	t.delta(400, 200);
+	t.beat(5000, 1000); // the loop was blocked for 4.8 s mid-message
+	t.delta(400, 5100);
+	assert.equal(t.live(5200), 40);
+	assert.equal(t.end(200, 5200), 40);
+});
+
+test("Tps.beginRun re-baselines the heartbeat, so the first tick of a run after a long idle is not a stall", () => {
+	const t = new Tps(5);
+	t.beat(1000, 1000);
+	t.beginRun(600_000); // idle for ten minutes, then a run starts
+	t.start(600_050);
+	t.beat(601_000, 1000);
+	t.delta(400, 601_200);
+	assert.equal(t.end(100, 602_200), 100);
+});
+
+test("Tps.reset forgets the heartbeat baseline and any stall", () => {
+	const t = new Tps(5);
+	t.beat(0, 1000);
+	t.beat(5000, 1000);
+	t.reset();
+	t.beat(9000, 1000); // the first beat after a reset only sets the baseline
+	t.start(9100);
+	t.delta(400, 9200);
+	assert.equal(t.end(100, 10200), 100);
+});

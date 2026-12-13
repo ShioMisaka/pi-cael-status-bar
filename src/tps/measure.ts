@@ -19,6 +19,11 @@ export interface TpsStats {
 	p95: number;
 }
 
+/** A heartbeat tick this much past its period is a blocked loop, not timer jitter. */
+const STALL_GRACE_MS = 500;
+/** A message whose first delta lands this soon after a stall had that stall inside its own measuring window. */
+const RESUME_WINDOW_MS = 1000;
+
 /**
  * Measures generation speed per assistant message, from the first delta (TTFT excluded).
  * `all` feeds the session mean and p95, `spark` the sparkline.
@@ -33,6 +38,12 @@ export class Tps {
 	private recorded = 0;
 	private sorted: number[] = [];
 	private sortedAt = -1;
+	/** The last heartbeat tick from a footer timer; `0` until the first beat, which only sets the baseline. */
+	private lastBeat = 0;
+	/** When the loop last resumed from a stall; `0` once no pending stall can taint a first delta. */
+	private stalledAt = 0;
+	/** The running message's first delta landed right after a stall, so everything measured from it describes the block, not the model. */
+	private suspect = false;
 
 	// Explicit fields, not parameter properties: `erasableSyntaxOnly` (and Node's type stripping) reject them.
 	readonly historyLen: number;
@@ -52,12 +63,38 @@ export class Tps {
 		this.recorded = 0;
 		this.sorted = [];
 		this.sortedAt = -1;
+		// A reset also forgets the heartbeat, so the first beat afterwards only sets a fresh baseline instead of reading a stale gap as a stall.
+		this.lastBeat = 0;
+		this.stalledAt = 0;
+		this.suspect = false;
 	}
 
-	start(): void {
+	/** The first footer tick of a run re-baselines the heartbeat, so the gap across a long idle between runs is not read as a stall. */
+	beginRun(now: number): void {
+		this.lastBeat = now;
+	}
+
+	/** One heartbeat from a footer timer: a tick late by more than its period plus the grace marks the loop as blocked, whether or not a message is streaming. */
+	beat(now: number, periodMs: number): void {
+		// A first beat has no predecessor to measure a gap against, so it only sets the baseline.
+		if (this.lastBeat === 0) {
+			this.lastBeat = now;
+			return;
+		}
+		const gap = now - this.lastBeat;
+		this.lastBeat = now;
+		// The stall is recorded even while idle, because the message it will taint has not started yet.
+		if (gap > periodMs + STALL_GRACE_MS) this.stalledAt = now;
+	}
+
+	start(now = Date.now()): void {
 		this.streaming = true;
 		this.firstMs = 0;
 		this.chars = 0;
+		// A fresh message starts innocent; only a stall still inside its resume window can make it suspect.
+		this.suspect = false;
+		// A stall that ended well before this message began says nothing about it, so it stops tainting anything.
+		if (this.stalledAt !== 0 && now - this.stalledAt >= RESUME_WINDOW_MS) this.stalledAt = 0;
 	}
 
 	/** Streaming stopped without a completed message (Esc / error): nothing is recorded for it. */
@@ -67,13 +104,17 @@ export class Tps {
 
 	delta(chars: number, now: number): void {
 		if (!this.streaming) return;
-		if (this.firstMs === 0) this.firstMs = now;
+		if (this.firstMs === 0) {
+			this.firstMs = now;
+			// The first delta's own arrival was pushed back by the block, so nothing measured from it describes the model.
+			if (this.stalledAt !== 0 && now - this.stalledAt < RESUME_WINDOW_MS) this.suspect = true;
+		}
 		this.chars += chars;
 	}
 
 	/** Current speed while streaming; `null` until the first delta plus 300ms, or when not streaming. */
 	live(now: number): number | null {
-		if (!this.streaming || this.firstMs === 0 || now - this.firstMs < 300) return null;
+		if (!this.streaming || this.suspect || this.firstMs === 0 || now - this.firstMs < 300) return null;
 		return tokEst(this.chars) / ((now - this.firstMs) / 1000);
 	}
 
@@ -81,6 +122,8 @@ export class Tps {
 	end(output: number | undefined, now: number): number | undefined {
 		if (!this.streaming) return undefined;
 		this.streaming = false;
+		// A suspect message's whole measuring window is blocked time, so recording it would poison the history it feeds.
+		if (this.suspect) return undefined;
 		if (this.firstMs === 0) return undefined;
 		const tokens = output !== undefined && output > 0 ? output : tokEst(this.chars);
 		const elapsed = (now - this.firstMs) / 1000;

@@ -459,3 +459,28 @@ test("wiring: bare /prism opens the info card as an overlay, with the speed line
 	const second = h.customCalls[1]!.component as PrismCard;
 	assert.ok(second.render(80).map(plain)[22]!.startsWith("│ now     last 100 · μ 100 · p95 100"));
 });
+
+test("wiring: a footer tick that arrives late marks a stall, and the message whose first delta lands after it is not sampled", (t: TestContext) => {
+	t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+	const h = harness();
+	h.fire("session_start");
+	h.fire("agent_start");
+	h.fire("message_start", { message: { role: "assistant" } });
+	// The event loop is blocked for 5 s: the 1 s timer fires once, late, and the first delta lands right after it.
+	t.mock.timers.tick(5000);
+	h.tick(1000);
+	h.fire("message_update", {
+		message: { role: "assistant" },
+		assistantMessageEvent: { type: "text_delta", delta: "x".repeat(400) },
+	});
+	t.mock.timers.tick(1000);
+	assert.match(rowWith(h.rows(), /tps/), /-- tps · μ {2}-- · p95 {2}-- $/);
+	endMessage(h, 100);
+	// Nothing was recorded, so the number falls back to the previous sample — none exists yet, and the idle meter hides while there is no history.
+	assert.ok(!h.rows().some((r) => plain(r).includes("tps")));
+	// The next message streams on an unblocked loop and is sampled as usual.
+	stream(h, t, 400);
+	t.mock.timers.tick(1000);
+	endMessage(h, 100);
+	assert.match(rowWith(h.rows(), /μ/), /100 tps · μ 100 · p95 100 $/);
+});

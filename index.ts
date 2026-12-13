@@ -84,12 +84,18 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 	const startSlow = (): void => {
 		stopSlow();
 		if (!host) return;
-		slow = timers.setInterval(repaint, 1000);
+		// The footer timers double as the sampler's heartbeat: each tick feeds `beat`, so a tick that lands late marks the loop as blocked and the next message's sample can be dropped.
+		tps.beginRun(Date.now());
+		slow = timers.setInterval(() => {
+			tps.beat(Date.now(), 1000);
+			repaint();
+		}, 1000);
 	};
 	const startFast = (): void => {
 		if (fast !== undefined || !host) return;
 		fast = timers.setInterval(() => {
 			spin++;
+			tps.beat(Date.now(), 200);
 			repaint();
 		}, 200);
 	};
