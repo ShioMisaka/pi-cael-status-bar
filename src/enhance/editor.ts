@@ -1,6 +1,6 @@
 import { CustomEditor, type ExtensionContext, type KeybindingsManager } from "@earendil-works/pi-coding-agent";
 import { type EditorTheme, stripTerminalSequences, type TUI } from "@earendil-works/pi-tui";
-import { statusRule } from "./text.ts";
+import { statusRule } from "../text.ts";
 
 /** pi's editor factory; the package index does not re-export the type, so it is read off the UI context instead. */
 export type EditorFactory = NonNullable<ReturnType<ExtensionContext["ui"]["getEditorComponent"]>>;

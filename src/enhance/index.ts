@@ -1,60 +1,20 @@
-// Public facade for the enhancement flow — everything outside `src/enhance/` imports from here only.
+// Public facade for the enhancement subsystem — everything outside `src/enhance/` imports from here only.
 
 import { readFileSync } from "node:fs";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import type { ReasoningCapable, ThinkingLevel } from "../thinking.ts";
-import type { EnhanceReply } from "./flow.ts";
+import type { EnhanceIO } from "./controller.ts";
 
-export { type BranchEntryLike, recentTurns, turnChars } from "./context.ts";
+export type { BranchEntryLike } from "./context.ts";
 export {
-	begin,
-	doneLine,
-	type EnhanceReply,
-	type EnhanceSnapshot,
-	type EnhanceState,
-	type EnhanceStatus,
-	finish,
-	formatEnhanceStatus,
-	initialState,
-	type Outcome,
-	outcome,
-	type Preflight,
-	parseEnhanceArgs,
-	preflight,
-	progressLine,
-	SPIN_FRAMES,
-	sameTarget,
-	splitModelRef,
-} from "./flow.ts";
-export {
-	CONTEXT_RULES,
-	cleanOutput,
-	DRAFT_MAX,
-	type RefMessage,
-	resolveSystemPrompt,
-	SYSTEM_PROMPT,
-	systemPromptWith,
-	userContent,
-} from "./prompt.ts";
-
-/** The model fields the enhancement request needs; a structural subset of pi's `Model`, so tests and the wiring pass plain objects. */
-export interface EnhanceModel extends ReasoningCapable {
-	provider: string;
-	id: string;
-	name?: string;
-}
-
-/** Injectable I/O boundary for the enhancement flow: the model call and the prompt file. */
-export interface EnhanceIO {
-	stream(
-		ctx: ExtensionContext,
-		model: EnhanceModel,
-		systemPrompt: string,
-		userText: string,
-		options: { reasoning: ThinkingLevel | undefined; signal: AbortSignal },
-	): Promise<EnhanceReply>;
-	readPromptFile(path: string): string | undefined;
-}
+	createEnhance,
+	type EnhanceController,
+	type EnhanceControllerDeps,
+	type EnhanceIO,
+	type EnhanceModel,
+} from "./controller.ts";
+export { type EditorFactory, EnhanceEditor } from "./editor.ts";
+export type { EnhanceReply } from "./flow.ts";
+export { CONTEXT_RULES, SYSTEM_PROMPT } from "./prompt.ts";
 
 type StreamSimple = ExtensionContext["modelRegistry"]["streamSimple"];
 

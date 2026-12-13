@@ -7,15 +7,37 @@ import { fileURLToPath } from "node:url";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { type EnhanceReply, SYSTEM_ENHANCE_IO } from "../../src/enhance/index.ts";
 
-test("enhance/: has a facade and imports only its own files and ../thinking.ts", () => {
+const RUNTIME_FILES = new Set(["controller.ts", "editor.ts", "index.ts"]);
+const RUNTIME_SHARED = new Set(["../config.ts", "../text.ts", "../theme.ts", "../thinking.ts", "../timers.ts"]);
+
+test("enhance/: pure files import only sibling files; runtime files may also import shared primitives", () => {
 	const dir = fileURLToPath(new URL("../../src/enhance/", import.meta.url));
 	const files = readdirSync(dir).filter((n) => n.endsWith(".ts"));
 	assert.ok(files.includes("index.ts"), "facade exists");
 	for (const f of files) {
 		const src = readFileSync(`${dir}${f}`, "utf8");
+		const runtime = RUNTIME_FILES.has(f);
 		for (const m of src.matchAll(/from\s+"(\.[^"]*)"/g)) {
 			const spec = m[1]!;
-			assert.ok(/^(\.\/\w+\.ts|\.\.\/thinking\.ts)$/.test(spec), `${f} imports ${spec}`);
+			const ok = /^\.\/\w+\.ts$/.test(spec) || (runtime && RUNTIME_SHARED.has(spec));
+			assert.ok(ok, `${f} imports ${spec}`);
+		}
+	}
+});
+
+test("enhance/: nothing outside src/enhance/ bypasses src/enhance/index.ts", () => {
+	const root = fileURLToPath(new URL("../../", import.meta.url));
+	const candidates = [
+		"index.ts",
+		...readdirSync(`${root}src`, { recursive: true, encoding: "utf8" })
+			.filter((p) => p.endsWith(".ts") && !p.startsWith("enhance/"))
+			.map((p) => `src/${p}`),
+	];
+	for (const rel of candidates) {
+		const src = readFileSync(`${root}${rel}`, "utf8");
+		for (const m of src.matchAll(/from\s+"([^"]*enhance\/[^"]+)"/g)) {
+			const spec = m[1]!;
+			assert.ok(spec.endsWith("enhance/index.ts"), `${rel} bypasses enhance facade via ${spec}`);
 		}
 	}
 });

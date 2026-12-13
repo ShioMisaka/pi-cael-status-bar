@@ -8,36 +8,12 @@ import type { TUI } from "@earendil-works/pi-tui";
 import { type AttentionIO, createAttention, SYSTEM_ATTENTION_IO } from "./src/attention/index.ts";
 import { PrismCard } from "./src/card.ts";
 import { type Config, DEFAULTS, loadConfig } from "./src/config.ts";
-import { type EnhanceFrame, enhanceEditor, newEnhanceFrame } from "./src/editor.ts";
-import {
-	begin,
-	doneLine,
-	type EnhanceIO,
-	type EnhanceModel,
-	type EnhanceReply,
-	finish,
-	formatEnhanceStatus,
-	initialState as initialEnhanceState,
-	outcome,
-	parseEnhanceArgs,
-	preflight,
-	progressLine,
-	recentTurns,
-	resolveSystemPrompt,
-	SYSTEM_ENHANCE_IO,
-	sameTarget,
-	splitModelRef,
-	systemPromptWith,
-	turnChars,
-	userContent,
-} from "./src/enhance/index.ts";
+import { createEnhance, type EnhanceIO, SYSTEM_ENHANCE_IO } from "./src/enhance/index.ts";
 import { type FooterHost, footerLines } from "./src/footer.ts";
 import { GIT_POLL_MS, type GitRunner, gitReader, SYSTEM_GIT } from "./src/git.ts";
 import { newRun } from "./src/rows/state.ts";
 import { type SessStats, sessionStats } from "./src/session.ts";
-import { cleanName, statusRule } from "./src/text.ts";
-import { frameColor } from "./src/theme.ts";
-import { lowestThinkingLevel } from "./src/thinking.ts";
+import { cleanName } from "./src/text.ts";
 import { SYSTEM_TIMERS, type TimerHandle, type Timers } from "./src/timers.ts";
 import { newToolState } from "./src/tools.ts";
 import { fmtTps, Tps } from "./src/tps/index.ts";
@@ -47,12 +23,6 @@ import { fmtTps, Tps } from "./src/tps/index.ts";
 
 /** Kept equal to `version` in package.json by a test. */
 export const PRISM_VERSION = "0.5.0";
-
-/** A request older than this is aborted as timed out; the flow, not the setting, owns the number. */
-const ENHANCE_TIMEOUT_MS = 60_000;
-
-/** pi's widget key for the fallback progress line under the editor: one fixed key, so every exit path clears exactly what was shown. */
-const ENHANCE_WIDGET_KEY = "pi-prism-enhance";
 
 /** Printed both by `/prism` with unknown words and by `/prism enhance` with extra ones. */
 const PRISM_USAGE = "Usage: /prism [on|off|reload|attention ...|enhance [status]]";
@@ -64,19 +34,6 @@ function notifyWarnings(c: ExtensionContext, warnings: readonly string[]): void 
 	if (warnings.length === 0) return;
 	const shown = warnings.slice(0, 3).join(" · ");
 	c.ui.notify(`piPrism: ${shown}${warnings.length > 3 ? ` · (+${warnings.length - 3} more)` : ""}`, "warning");
-}
-
-/**
- * The reason a failure toast names for a rejected model call: its message with control and format
- * characters stripped (cleanName's rule, so a hostile message cannot break the single-line layout),
- * capped because provider errors run to hundreds of characters and the toast must stay readable, and
- * "error" when the rejection carries no usable message at all.
- */
-// pi-lens-ignore: no-unknown-parameters — a caught rejection is decoded right here (instanceof Error), never left unparsed.
-function enhanceFailureReason(error: unknown): string {
-	const message = error instanceof Error ? cleanName(error.message) : "";
-	if (message.length === 0) return "error";
-	return message.length > 120 ? `${message.slice(0, 120)}…` : message;
 }
 
 export default function prism(
@@ -129,8 +86,6 @@ export default function prism(
 		}, 200);
 	};
 
-	const isTui = (c: ExtensionContext | undefined = ctx): boolean => c?.mode === "tui";
-
 	const attention = createAttention({
 		pi,
 		timers,
@@ -142,6 +97,13 @@ export default function prism(
 		},
 	});
 
+	const enhance = createEnhance({
+		timers,
+		io: enhanceIO,
+		getCtx: () => ctx,
+		getConfig: () => cfg.enhance,
+	});
+
 	/** Loads `piPrism` settings and merges any global attention edits persisted in this process. */
 	const loadEffectiveConfig = (c: ExtensionContext): { cfg: Config; warnings: readonly string[] } => {
 		const loaded = loadConfig((pi.getSettings() as { piPrism?: unknown }).piPrism);
@@ -149,207 +111,6 @@ export default function prism(
 			cfg: { ...loaded.cfg, attention: attention.resolveConfig(loaded.cfg.attention, c.cwd) },
 			warnings: loaded.warnings,
 		};
-	};
-
-	// ── Prompt enhancement (Alt+E) ──────────────────────────────────────────
-
-	// Reset in place (finish/begin mutate), never reassigned — a const keeps stale copies impossible.
-	const enh = initialEnhanceState();
-	let enhSpin = 0;
-	/** The frame the installed editor reads the progress from; it stays idle unless this extension owns the editor. */
-	const enhFrame: EnhanceFrame = newEnhanceFrame();
-	/** pi's editor while enhancement is on; its repaint handle is what a progress tick calls. */
-	const enhEditor = enhanceEditor(enhFrame);
-	/** Whether the editor showing the draft is the one above. With another extension's editor in place the progress is a line under the editor instead. */
-	let enhOwnsEditor = false;
-	let enhTick: TimerHandle | undefined;
-	let enhTimeout: TimerHandle | undefined;
-	const stopEnhTick = (): void => {
-		if (enhTick !== undefined) timers.clearInterval(enhTick);
-		enhTick = undefined;
-	};
-	const stopEnhTimeout = (): void => {
-		if (enhTimeout !== undefined) timers.clearTimeout(enhTimeout);
-		enhTimeout = undefined;
-	};
-
-	/**
-	 * pi's editor is replaced only while enhancement is on, and only when no other extension has put its own in
-	 * place: taking that over would break the other extension's keys, so the progress then shows under the editor.
-	 */
-	const installEnhanceEditor = (ui: ExtensionContext["ui"]): void => {
-		const current = ui.getEditorComponent();
-		enhOwnsEditor = cfg.enhance.enabled && (current === undefined || current === enhEditor.factory);
-		if (enhOwnsEditor) ui.setEditorComponent(enhEditor.factory);
-	};
-
-	/** Shows the progress in the editor's frame, or as the line under the editor when another extension owns it. */
-	const showEnhanceProgress = (status: string, c: ExtensionContext): void => {
-		if (enhOwnsEditor) {
-			enhFrame.line = status;
-			enhEditor.repaint();
-			return;
-		}
-		c.ui.setWidget(
-			ENHANCE_WIDGET_KEY,
-			// A component, not a string array: pi indents string widgets by one column on each side, which would leave
-			// the rule short of the editor's edges.
-			(_tui, theme) => ({
-				render: (width: number) => [statusRule(width, status, frameColor(theme, c.thinkingLevel))],
-				invalidate() {},
-			}),
-			{ placement: "belowEditor" },
-		);
-	};
-
-	/** Drops the progress wherever it is being shown. */
-	const clearEnhanceProgress = (): void => {
-		if (enhOwnsEditor) {
-			enhFrame.line = undefined;
-			enhEditor.repaint();
-			return;
-		}
-		ctx?.ui.setWidget(ENHANCE_WIDGET_KEY, undefined);
-	};
-
-	/**
-	 * Aborts the in-flight request, stops its timers and drops the progress. `toast` separates a
-	 * user-facing cancel (a second Alt+E, /prism reload) from the paths outside the flow (shutdown,
-	 * session start), where a confirmation would only be noise.
-	 */
-	const cancelEnhance = (toast: boolean): void => {
-		if (enh.status !== "enhancing") return;
-		const controller = enh.controller;
-		// The state resets before the abort: a reply the dead request still produces must find no
-		// snapshot and no controller, or it could clear the next request's line.
-		finish(enh);
-		stopEnhTick();
-		stopEnhTimeout();
-		clearEnhanceProgress();
-		controller?.abort();
-		if (toast) ctx?.ui.notify("Prompt enhancement cancelled", "info");
-	};
-
-	/** The model a request goes to: the configured ref resolved over the catalogue, else pi's current model. */
-	const enhanceModelOf = (c: ExtensionContext): EnhanceModel | undefined => {
-		// loadConfig accepts any string, so a whitespace-only ref would split into no model and warn;
-		// it is an unset ref like the empty one, meaning the current session model without a warning.
-		const ref = cfg.enhance.model.trim();
-		const providers = c.modelRegistry.getAll().map((m) => m.provider);
-		const picked = ref.length > 0 ? splitModelRef(ref, providers) : undefined;
-		const found = picked !== undefined ? c.modelRegistry.find(picked.provider, picked.id) : undefined;
-		// Only a configured ref that names no catalogue entry warns; an empty ref silently means "current".
-		if (ref.length > 0 && found === undefined)
-			c.ui.notify(`Enhance model "${ref}" not found; using the current model`, "warning");
-		return found ?? c.model ?? undefined;
-	};
-
-	/** `<provider>/<id>` of the current model for the status line; "none" when pi has no model. */
-	const currentModelLabel = (c: ExtensionContext): string =>
-		c.model === undefined ? "none" : `${c.model.provider}/${c.model.id}`;
-
-	/**
-	 * The Alt+E flow: rewrite the editor draft in place with a model, the request's status in the editor's top
-	 * border while it runs, and a write-back that never overwrites a draft the user touched.
-	 */
-	const runEnhance = async (c: ExtensionContext): Promise<void> => {
-		// The trigger order is fixed: mode and setting are refused before a second Alt+E can cancel,
-		// and preflight is what decides whether the draft is an enhancement target at all.
-		if (!isTui(c)) {
-			c.ui.notify("piPrism requires terminal mode", "info");
-			return;
-		}
-		if (!cfg.enhance.enabled) {
-			c.ui.notify("Prompt enhancement is off", "warning");
-			return;
-		}
-		if (enh.status === "enhancing") {
-			cancelEnhance(true);
-			return;
-		}
-		const pre = preflight(c.ui.getEditorText());
-		if (!pre.ok) {
-			c.ui.notify(pre.message, "warning");
-			return;
-		}
-		const model = enhanceModelOf(c);
-		if (model === undefined) {
-			c.ui.notify("No model selected", "warning");
-			return;
-		}
-		const draft = pre.draft;
-		// "lowest" is per-model: a non-reasoning model gets undefined, and the I/O drops the key then.
-		const reasoning = cfg.enhance.thinking === "lowest" ? lowestThinkingLevel(model) : cfg.enhance.thinking;
-		const turns = cfg.enhance.context.enabled
-			? recentTurns(c.sessionManager.getBranch(), {
-					draft,
-					maxTurns: cfg.enhance.context.turns,
-					maxChars: cfg.enhance.context.maxChars,
-				})
-			: [];
-		const systemPrompt = systemPromptWith(
-			resolveSystemPrompt(
-				cfg.enhance.systemPrompt,
-				cfg.enhance.promptFile.length > 0 ? enhanceIO.readPromptFile(cfg.enhance.promptFile) : undefined,
-			),
-			turns,
-		);
-		const userText = userContent(draft, turns);
-		const turnCount = turns.length / 2;
-		const startedAt = Date.now();
-		// The request deliberately ignores ctx.signal: an agent Esc'd mid-run must not cancel a rewrite.
-		const controller = new AbortController();
-		begin(enh, { sessionId: c.sessionManager.getSessionId(), draft }, controller);
-		const showProgress = (): void => {
-			showEnhanceProgress(progressLine(Date.now() - startedAt, enhSpin++, "Alt+E"), c);
-		};
-		enhSpin = 0;
-		showProgress();
-		stopEnhTick();
-		enhTick = timers.setInterval(showProgress, 200);
-		stopEnhTimeout();
-		// The timeout settles the request unconditionally: a provider whose promise never resolves after
-		// an abort must not leave the line frozen forever. The controller-identity guard makes any reply
-		// that still arrives — and any second Alt+E pressed meanwhile — land on an already-finished flow,
-		// so a late reply is ignored and the next press starts a fresh request.
-		enhTimeout = timers.setTimeout(() => {
-			enhTimeout = undefined;
-			if (enh.controller !== controller) return;
-			controller.abort();
-			stopEnhTick();
-			stopEnhTimeout();
-			clearEnhanceProgress();
-			finish(enh);
-			c.ui.notify("Prompt enhancement timed out", "warning");
-		}, ENHANCE_TIMEOUT_MS);
-		let reply: EnhanceReply | undefined;
-		let failure: string | undefined;
-		try {
-			reply = await enhanceIO.stream(c, model, systemPrompt, userText, { reasoning, signal: controller.signal });
-		} catch (error) {
-			failure = enhanceFailureReason(error);
-		}
-		// A cancelled, replaced or timed-out request owns nothing any more: its late reply lands nowhere,
-		// silently.
-		if (enh.controller !== controller) return;
-		stopEnhTick();
-		stopEnhTimeout();
-		clearEnhanceProgress();
-		// The draft is read back from the editor, not held: whatever was typed since is not ours to overwrite.
-		const target = sameTarget(enh, { sessionId: c.sessionManager.getSessionId(), draft: c.ui.getEditorText() });
-		const elapsed = Date.now() - startedAt;
-		finish(enh);
-		if (!target) {
-			c.ui.notify("Prompt not applied (draft changed)", "warning");
-			return;
-		}
-		const verdict = outcome(reply, draft, failure);
-		if (verdict.type === "skip") {
-			c.ui.notify(verdict.message, "warning");
-			return;
-		}
-		c.ui.setEditorText(verdict.text);
-		c.ui.notify(doneLine(elapsed, turnCount, turnChars(turns)), "info");
 	};
 
 	// `getEntries()` allocates a copy on every call, so the stats are cached per (session, leaf); every append moves the leaf.
@@ -399,10 +160,9 @@ export default function prism(
 		};
 	};
 
-	const install = (): void => {
+	const installFooter = (): void => {
 		if (ctx?.mode !== "tui") return;
 		ctx.ui.setFooter(cfg.enabled ? factory : undefined);
-		installEnhanceEditor(ctx.ui);
 		// `setFooter` disposes the previous footer, which clears the timers; resume them when a run is in flight.
 		if (run.status === "running") {
 			startSlow();
@@ -412,7 +172,7 @@ export default function prism(
 
 	const reset = (): void => {
 		stopAll();
-		cancelEnhance(false);
+		enhance.cancel(false);
 		attention.reset();
 		Object.assign(run, newRun());
 		tools.running.clear();
@@ -428,11 +188,12 @@ export default function prism(
 		cfg = loaded.cfg;
 		notifyWarnings(c, loaded.warnings);
 		reset();
-		install();
+		installFooter();
+		if (c.mode === "tui") enhance.syncEditor(c.ui);
 	});
 	pi.on("session_shutdown", () => {
 		stopAll();
-		cancelEnhance(false);
+		enhance.cancel(false);
 		attention.reset();
 	});
 	pi.on("agent_start", (_event, c) => {
@@ -531,18 +292,19 @@ export default function prism(
 			const cmd = tokens[0] ?? "";
 			if ((cmd === "on" || cmd === "off") && tokens.length === 1) {
 				cfg = { ...cfg, enabled: cmd === "on" };
-				install();
+				installFooter();
 				c.ui.notify(`prism ${cmd}`, "info");
 				return;
 			}
 			if (cmd === "reload" && tokens.length === 1) {
 				// The old ctx dies with the reload, so an in-flight request is cancelled first and with the
 				// toast: its reply would otherwise land nowhere and leave the progress line hanging.
-				cancelEnhance(true);
+				enhance.cancel(true);
 				const loaded = loadEffectiveConfig(c);
 				cfg = loaded.cfg;
 				attention.syncConfig();
-				install();
+				installFooter();
+				enhance.syncEditor(c.ui);
 				notifyWarnings(c, loaded.warnings);
 				if (loaded.warnings.length === 0) c.ui.notify("prism reloaded", "info");
 				return;
@@ -552,16 +314,7 @@ export default function prism(
 				return;
 			}
 			if (cmd === "enhance") {
-				const action = parseEnhanceArgs(tokens.slice(1));
-				if (action.type === "run") {
-					await runEnhance(c);
-					return;
-				}
-				if (action.type === "status") {
-					c.ui.notify(formatEnhanceStatus(cfg.enhance, currentModelLabel(c)), "info");
-					return;
-				}
-				c.ui.notify(PRISM_USAGE, "info");
+				await enhance.handleCommand(tokens.slice(1), c, PRISM_USAGE);
 				return;
 			}
 			if (trimmed) {
@@ -583,7 +336,7 @@ export default function prism(
 		description: "piPrism: enhance the prompt in the editor",
 		handler: (c) => {
 			ctx = c;
-			return runEnhance(c);
+			return enhance.run(c);
 		},
 	});
 }

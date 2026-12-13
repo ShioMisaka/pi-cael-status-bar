@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
-import { type EditorFactory, EnhanceEditor } from "../../src/editor.ts";
-import { CONTEXT_RULES, type EnhanceReply, SYSTEM_PROMPT } from "../../src/enhance/index.ts";
+import {
+	CONTEXT_RULES,
+	type EditorFactory,
+	EnhanceEditor,
+	type EnhanceReply,
+	SYSTEM_PROMPT,
+} from "../../src/enhance/index.ts";
 import { type EnhanceCall, harness } from "../support/harness.ts";
 import { paint, plain } from "../support/theme.ts";
 
@@ -488,4 +493,88 @@ test("enhance: session_shutdown and /prism reload cancel an enhancement in fligh
 	assert.deepEqual(r.toasts.at(-2), ["Prompt enhancement cancelled", "info"]);
 	assert.deepEqual(r.toasts.at(-1), ["prism reloaded", "info"]);
 	noLeftovers(r);
+});
+
+test("enhance: /prism off, /prism on, /prism reload and a second session_start do not reconstruct an already-installed editor", async () => {
+	const h = primed();
+	const installed = h.editor();
+	assert.equal(h.editorSetCalls.length, 1);
+	await h.prism()("off", h.ctx);
+	await h.prism()("on", h.ctx);
+	await h.prism()("reload", h.ctx);
+	h.fire("session_start");
+	assert.equal(h.editorSetCalls.length, 1);
+	assert.equal(h.editor(), installed);
+});
+
+test("enhance: /prism reload releases EnhanceEditor when disabled and installs it when re-enabled, leaving a foreign editor untouched", async () => {
+	let enabled = true;
+	const h = primed(() => ({ piPrism: { enhance: { enabled } } }));
+	assert.ok(h.editor() instanceof EnhanceEditor);
+	enabled = false;
+	await h.prism()("reload", h.ctx);
+	assert.equal(h.ctx.ui.getEditorComponent(), undefined);
+	assert.equal(h.editor(), undefined);
+	assert.equal(h.editorSetCalls.at(-1), undefined);
+
+	// Re-enabling mid-session installs EnhanceEditor again so Alt+E uses the border.
+	enabled = true;
+	await h.prism()("reload", h.ctx);
+	assert.ok(h.editor() instanceof EnhanceEditor);
+	const release = heldReply(h);
+	const pending = h.press("alt+e");
+	assert.match(plain(h.editor()!.render(100)[0]!), /^── ⠋ Enhancing prompt… /);
+	assert.equal(h.widgets.has("pi-prism-enhance"), false);
+	release({ stopReason: "stop", content: [{ type: "text", text: "ENHANCED" }] });
+	await pending;
+
+	// Disabling while another extension owns the editor must never clear that foreign editor.
+	const foreign: EditorFactory = () => ({ render: () => [] }) as unknown as ReturnType<EditorFactory>;
+	h.ctx.ui.setEditorComponent(foreign);
+	const before = h.editorSetCalls.length;
+	enabled = false;
+	await h.prism()("reload", h.ctx);
+	assert.equal(h.ctx.ui.getEditorComponent(), foreign);
+	assert.equal(h.editorSetCalls.length, before);
+});
+
+test("enhance: if another extension replaces the editor after session_start or mid-request, progress dynamically falls back to the widget and cleans up", async () => {
+	const foreign: EditorFactory = () => ({ render: () => [] }) as unknown as ReturnType<EditorFactory>;
+	const h = primed();
+	h.ctx.thinkingLevel = "high";
+
+	// Replaced after session_start, before Alt+E: falls back immediately to the widget.
+	h.ctx.ui.setEditorComponent(foreign);
+	replyOnAbort(h);
+	let pending = h.press("alt+e");
+	assert.equal(h.widgets.has("pi-prism-enhance"), true);
+	assert.match(plain(h.renderWidget("pi-prism-enhance", 100)[0]!), /^── ⠋ Enhancing prompt… /);
+	await h.press("alt+e");
+	await pending;
+	assert.equal(h.widgets.has("pi-prism-enhance"), false);
+
+	// Replaced mid-request between ticks: clears the old border line, moves to the widget, and clears it on cancel.
+	h.ctx.ui.setEditorComponent(undefined);
+	h.fire("session_start");
+	const ownEditor = h.editor()!;
+	h.setEditor("fix the bug");
+	replyOnAbort(h);
+	pending = h.press("alt+e");
+	assert.match(plain(ownEditor.render(100)[0]!), /^── ⠋ Enhancing prompt… /);
+	h.ctx.ui.setEditorComponent(foreign);
+	h.tick(200);
+	assert.equal(plain(ownEditor.render(100)[0]!), "─".repeat(100));
+	assert.equal(h.widgets.has("pi-prism-enhance"), true);
+	await h.press("alt+e");
+	await pending;
+	assert.equal(h.widgets.has("pi-prism-enhance"), false);
+});
+
+test("enhance: a whitespace-only enhance.model renders as current in /prism enhance status", async () => {
+	const h = primed(() => ({ piPrism: { enhance: { model: "   " } } }));
+	await h.prism()("enhance status", h.ctx);
+	assert.deepEqual(h.toasts.at(-1), [
+		"enhance on · model current (p/m) · thinking lowest · context on, 3 turns, 8000 chars · Alt+E",
+		"info",
+	]);
 });

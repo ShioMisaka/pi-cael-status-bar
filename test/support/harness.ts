@@ -3,8 +3,7 @@ import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
 import type { EditorTheme, TUI } from "@earendil-works/pi-tui";
 import prism from "../../index.ts";
 import type { AttentionIO, AttentionPatch, PersistResult, SoundKind } from "../../src/attention/index.ts";
-import type { EditorFactory } from "../../src/editor.ts";
-import type { BranchEntryLike, EnhanceIO, EnhanceModel, EnhanceReply } from "../../src/enhance/index.ts";
+import type { BranchEntryLike, EditorFactory, EnhanceIO, EnhanceModel, EnhanceReply } from "../../src/enhance/index.ts";
 import type { GitRunner } from "../../src/git.ts";
 import type { EntryLike } from "../../src/session.ts";
 import type { ReasoningCapable, ThinkingLevel } from "../../src/thinking.ts";
@@ -59,6 +58,7 @@ export function harness(
 	const keybindings = { matches: () => false } as unknown as Parameters<EditorFactory>[2];
 	let editorFactory: EditorFactory | undefined;
 	let editorComponent: ReturnType<EditorFactory> | undefined;
+	const editorSetCalls: (EditorFactory | undefined)[] = [];
 	let branch: string | null = options.branch ?? null;
 	const branchCbs = new Set<() => void>();
 	const gitCalls: [string[], string][] = [];
@@ -192,6 +192,7 @@ export function harness(
 			},
 			setEditorComponent: (factory: EditorFactory | undefined) => {
 				// pi's contract: the factory yields the component at once; undefined puts pi's default editor back.
+				editorSetCalls.push(factory);
 				editorFactory = factory;
 				editorComponent = factory?.(tui, editorTheme, keybindings);
 			},
@@ -289,6 +290,7 @@ export function harness(
 			editor = text;
 		},
 		editorWrites,
+		editorSetCalls,
 		widgets,
 		widgetOptions,
 		/** The component the editor factory last built, as pi would be showing it. */

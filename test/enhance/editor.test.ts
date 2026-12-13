@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { KeybindingsManager } from "@earendil-works/pi-coding-agent";
 import { type EditorTheme, type TUI, visibleWidth } from "@earendil-works/pi-tui";
-import { EnhanceEditor, newEnhanceFrame } from "../src/editor.ts";
-import { statusRule } from "../src/text.ts";
-import { paint, plain } from "./support/theme.ts";
+import { EnhanceEditor, newEnhanceFrame } from "../../src/enhance/editor.ts";
+import { statusRule } from "../../src/text.ts";
+import { paint, plain } from "../support/theme.ts";
 
 const STATUS = "⠋ Enhancing prompt… 1.2s (Alt+E to cancel)";
 
