@@ -17,7 +17,14 @@ export type PersistResult =
 	| { ok: true; projectOverrides: readonly (keyof AttentionPatch)[] }
 	| { ok: false; reason: string };
 
-const PATCH_KEYS = ["enabled", "sound", "volume", "title"] as const satisfies readonly (keyof AttentionPatch)[];
+const ATTENTION_PATCH_KEYS = [
+	"enabled",
+	"sound",
+	"volume",
+	"title",
+] as const satisfies readonly (keyof AttentionPatch)[];
+
+export { ATTENTION_PATCH_KEYS };
 
 /** Path to pi's global `settings.json`, respecting `--agent-dir` / `PI_CODING_AGENT_DIR`. */
 export function defaultSettingsPath(): string {
@@ -96,7 +103,7 @@ export function writeAttentionPatch(filePath: string, patch: AttentionPatch, pro
 		return { ok: false, reason: "settings.json piPrism.attention is not an object" };
 	}
 	const attnObj: Record<string, unknown> = existingAttn ? { ...existingAttn } : {};
-	for (const key of PATCH_KEYS) {
+	for (const key of ATTENTION_PATCH_KEYS) {
 		if (patch[key] !== undefined) attnObj[key] = patch[key];
 	}
 	prismObj.attention = attnObj;
@@ -130,7 +137,7 @@ export function writeAttentionPatch(filePath: string, patch: AttentionPatch, pro
 	if (projectFile) {
 		const proj = readAttentionFromFile(projectFile);
 		if (proj) {
-			for (const key of PATCH_KEYS) {
+			for (const key of ATTENTION_PATCH_KEYS) {
 				if (patch[key] !== undefined && proj[key] !== undefined) projectOverrides.push(key);
 			}
 		}

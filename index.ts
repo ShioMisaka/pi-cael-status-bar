@@ -5,25 +5,7 @@ import type {
 	Theme,
 } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
-import {
-	type AttentionIO,
-	type AttentionPatch,
-	baseTitle,
-	beginRun,
-	formatAttentionStatus,
-	formatVolume,
-	initialState,
-	type Mark,
-	noteAssistantStopReason,
-	noteSubagentFinished,
-	noteSubagentStarted,
-	noteSubagentsDisposed,
-	parseAttentionCommand,
-	type SoundKind,
-	SYSTEM_ATTENTION_IO,
-	settle,
-	titleFor,
-} from "./src/attention/index.ts";
+import { type AttentionIO, createAttention, SYSTEM_ATTENTION_IO } from "./src/attention/index.ts";
 import { PrismCard } from "./src/card.ts";
 import { type Config, DEFAULTS, loadConfig } from "./src/config.ts";
 import { type EnhanceFrame, enhanceEditor, newEnhanceFrame } from "./src/editor.ts";
@@ -84,19 +66,6 @@ function notifyWarnings(c: ExtensionContext, warnings: readonly string[]): void 
 	c.ui.notify(`piPrism: ${shown}${warnings.length > 3 ? ` · (+${warnings.length - 3} more)` : ""}`, "warning");
 }
 
-/** Extracts a string `id` at the untyped `pi.events` bus boundary. */
-// pi-lens-ignore: no-unknown-parameters
-function eventIdOf(data: unknown): string | undefined {
-	const id = (data as { id?: unknown } | null | undefined)?.id;
-	// pi-lens-ignore: no-runtime-typeof
-	return typeof id === "string" ? id : undefined;
-}
-
-/** Prefixes workflow ids so they cannot collide with subagent ids in the running set. */
-function workflowKey(id: string | undefined): string | undefined {
-	return id === undefined ? undefined : `workflow:${id}`;
-}
-
 /**
  * The reason a failure toast names for a rejected model call: its message with control and format
  * characters stripped (cleanName's rule, so a hostile message cannot break the single-line layout),
@@ -110,23 +79,6 @@ function enhanceFailureReason(error: unknown): string {
 	return message.length > 120 ? `${message.slice(0, 120)}…` : message;
 }
 
-/**
- * Applies freshly persisted global `piPrism.attention` keys onto a reloaded `Config`.
- * pi's `getSettings()` snapshot does not re-read `settings.json` after extension writes; merging disk values for
- * keys not overridden by project `.pi/settings.json` keeps reloads consistent without clobbering project overrides.
- */
-function applyPersistedAttention(cfg: Config, io: AttentionIO, cwd: string): Config {
-	const globalAttn = io.readGlobal();
-	if (!globalAttn) return cfg;
-	const projectAttn = io.readProject(cwd);
-	const next = { ...cfg.attention };
-	if (globalAttn.enabled !== undefined && projectAttn?.enabled === undefined) next.enabled = globalAttn.enabled;
-	if (globalAttn.sound !== undefined && projectAttn?.sound === undefined) next.sound = globalAttn.sound;
-	if (globalAttn.volume !== undefined && projectAttn?.volume === undefined) next.volume = globalAttn.volume;
-	if (globalAttn.title !== undefined && projectAttn?.title === undefined) next.title = globalAttn.title;
-	return { ...cfg, attention: next };
-}
-
 export default function prism(
 	pi: ExtensionAPI,
 	timers: Timers = SYSTEM_TIMERS,
@@ -138,15 +90,12 @@ export default function prism(
 	const run = newRun();
 	const tools = newToolState();
 	let tps = new Tps();
-	let attn = initialState();
-	let mutatedAttention = false;
 	let sess: { key: string; stats: SessStats } | undefined;
 	let host: FooterHost | undefined;
 	let ctx: ExtensionContext | undefined;
 	let slow: TimerHandle | undefined;
 	let fast: TimerHandle | undefined;
 	let poll: TimerHandle | undefined;
-	let titleTimer: TimerHandle | undefined;
 	let spin = 0;
 
 	const repaint = (): void => host?.tui.requestRender();
@@ -167,10 +116,6 @@ export default function prism(
 		if (poll !== undefined) timers.clearInterval(poll);
 		poll = undefined;
 	};
-	const stopTitleTimer = (): void => {
-		if (titleTimer !== undefined) timers.clearTimeout(titleTimer);
-		titleTimer = undefined;
-	};
 	const startSlow = (): void => {
 		stopSlow();
 		if (!host) return;
@@ -186,67 +131,24 @@ export default function prism(
 
 	const isTui = (c: ExtensionContext | undefined = ctx): boolean => c?.mode === "tui";
 
-	/** Updates the tracked dot and terminal title; cancels any deferred rename re-apply timer. */
-	const showMark = (mark: Mark | null): void => {
-		stopTitleTimer();
-		attn.mark = mark;
-		if (!isTui()) return;
-		ctx?.ui.setTitle(titleFor(mark, baseTitle(pi.getSessionName(), ctx.cwd)));
-	};
+	const attention = createAttention({
+		pi,
+		timers,
+		io: attentionIO,
+		getCtx: () => ctx,
+		getConfig: () => cfg.attention,
+		setConfig: (next) => {
+			cfg = { ...cfg, attention: next };
+		},
+	});
 
-	/** Plays `kind` when in TUI mode and attention audio is enabled with non-zero volume. */
-	const playAlert = (kind: SoundKind): void => {
-		if (!isTui() || !cfg.attention.enabled || !cfg.attention.sound || cfg.attention.volume <= 0) return;
-		attentionIO.play(kind, cfg.attention.volume);
-	};
-
-	/** Applies a partial attention update in-memory and persists it atomically to global settings.json. */
-	const applyAttentionPatch = (c: ExtensionContext, patch: AttentionPatch, summary: string): void => {
-		const next = { ...cfg.attention, ...patch };
-		cfg = { ...cfg, attention: next };
-		if ((!next.enabled || !next.title) && attn.mark !== null) showMark(null);
-		const res = attentionIO.persist(patch, c.cwd);
-		if (res.ok) {
-			mutatedAttention = true;
-			const note = res.projectOverrides.length > 0 ? " (overridden by .pi/settings.json on reload)" : "";
-			c.ui.notify(`${summary}${note}`, "info");
-			return;
-		}
-		c.ui.notify(`${summary} (failed to save: ${res.reason}; applied for this session only)`, "warning");
-	};
-
-	const handleAttentionCommand = (tokens: readonly string[], c: ExtensionContext): void => {
-		const action = parseAttentionCommand(tokens);
-		switch (action.type) {
-			case "status":
-				c.ui.notify(formatAttentionStatus(cfg.attention, attn), "info");
-				return;
-			case "query_volume":
-				c.ui.notify(`attention volume: ${formatVolume(cfg.attention.volume)}`, "info");
-				return;
-			case "patch":
-				applyAttentionPatch(c, action.patch, action.summary);
-				if (action.previewVolume !== undefined) attentionIO.play("done", action.previewVolume);
-				return;
-			case "preview":
-				if (cfg.attention.volume > 0) attentionIO.play(action.kind, cfg.attention.volume);
-				if (action.mark !== null) showMark(action.mark);
-				return;
-			case "clear":
-				showMark(null);
-				// Reset tracked background tasks as an escape hatch if a completion bus event was dropped.
-				noteSubagentsDisposed(attn);
-				c.ui.notify("attention cleared (dot and subagent count reset)", "info");
-				return;
-			case "error":
-				c.ui.notify(action.message, "info");
-				return;
-			default: {
-				const _exhaustive: never = action;
-				void _exhaustive;
-				return;
-			}
-		}
+	/** Loads `piPrism` settings and merges any global attention edits persisted in this process. */
+	const loadEffectiveConfig = (c: ExtensionContext): { cfg: Config; warnings: readonly string[] } => {
+		const loaded = loadConfig((pi.getSettings() as { piPrism?: unknown }).piPrism);
+		return {
+			cfg: { ...loaded.cfg, attention: attention.resolveConfig(loaded.cfg.attention, c.cwd) },
+			warnings: loaded.warnings,
+		};
 	};
 
 	// ── Prompt enhancement (Alt+E) ──────────────────────────────────────────
@@ -511,9 +413,7 @@ export default function prism(
 	const reset = (): void => {
 		stopAll();
 		cancelEnhance(false);
-		if (attn.mark !== null) showMark(null);
-		else stopTitleTimer();
-		attn = initialState();
+		attention.reset();
 		Object.assign(run, newRun());
 		tools.running.clear();
 		tools.done.clear();
@@ -524,8 +424,7 @@ export default function prism(
 
 	pi.on("session_start", (_event, c) => {
 		ctx = c;
-		mutatedAttention = false;
-		const loaded = loadConfig((pi.getSettings() as { piPrism?: unknown }).piPrism);
+		const loaded = loadEffectiveConfig(c);
 		cfg = loaded.cfg;
 		notifyWarnings(c, loaded.warnings);
 		reset();
@@ -534,13 +433,11 @@ export default function prism(
 	pi.on("session_shutdown", () => {
 		stopAll();
 		cancelEnhance(false);
-		if (attn.mark !== null) showMark(null);
-		else stopTitleTimer();
-		attn = initialState();
+		attention.reset();
 	});
 	pi.on("agent_start", (_event, c) => {
 		ctx = c;
-		if (beginRun(attn)) showMark(null);
+		attention.onAgentStart();
 		Object.assign(run, newRun(), { status: "running", startMs: Date.now() });
 		tools.running.clear();
 		tools.done.clear();
@@ -550,33 +447,12 @@ export default function prism(
 	});
 	pi.on("agent_settled", (event, c) => {
 		ctx = c;
-		if (!cfg.attention.enabled || !isTui(c)) return;
-		const action = settle(attn, event.aborted);
-		if (action.type !== "alert") return;
-		playAlert(action.mark);
-		if (cfg.attention.title) showMark(action.mark);
+		attention.onAgentSettled(event.aborted, c);
 	});
-	// pi rewrites the window title on session rename; re-apply the active dot on the next tick.
 	pi.on("session_info_changed", (_event, c) => {
 		ctx = c;
-		const mark = attn.mark;
-		if (mark === null || !cfg.attention.enabled || !cfg.attention.title || !isTui(c)) return;
-		stopTitleTimer();
-		titleTimer = timers.setTimeout(() => {
-			titleTimer = undefined;
-			if (attn.mark === mark && cfg.attention.enabled && cfg.attention.title) showMark(mark);
-		}, 0);
+		attention.onSessionInfoChanged(c);
 	});
-
-	// pi-subagents event bus: background subagents and workflows suppress alerts until they settle.
-	pi.events.on("subagents:workflow_started", (data) => noteSubagentStarted(attn, workflowKey(eventIdOf(data))));
-	pi.events.on("subagents:workflow_settled", (data) => noteSubagentFinished(attn, workflowKey(eventIdOf(data))));
-	pi.events.on("subagents:created", (data) => noteSubagentStarted(attn, eventIdOf(data)));
-	pi.events.on("subagents:completed", (data) => noteSubagentFinished(attn, eventIdOf(data)));
-	pi.events.on("subagents:failed", (data) => noteSubagentFinished(attn, eventIdOf(data)));
-	pi.events.on("subagents:disposed", () => noteSubagentsDisposed(attn));
-	// @juicesharp/rpiv-ask-user-question emits this stable event when a questionnaire awaits user input.
-	pi.events.on("rpiv:ask-user:prompt", () => playAlert("question"));
 	pi.on("agent_end", (event) => {
 		run.endMs = Date.now();
 		const last = event.messages.at(-1);
@@ -634,7 +510,7 @@ export default function prism(
 	});
 	pi.on("message_end", (event) => {
 		if (event.message.role !== "assistant") return;
-		noteAssistantStopReason(attn, event.message.role, event.message.stopReason);
+		attention.onMessageEnd(event.message.role, event.message.stopReason);
 		// A message cut short (Esc) or failed is not a speed sample: its tokens are a chars/4 guess, not the provider's count.
 		if (event.message.stopReason === "aborted" || event.message.stopReason === "error") tps.abort();
 		else tps.end(event.message.usage.output, Date.now());
@@ -663,16 +539,16 @@ export default function prism(
 				// The old ctx dies with the reload, so an in-flight request is cancelled first and with the
 				// toast: its reply would otherwise land nowhere and leave the progress line hanging.
 				cancelEnhance(true);
-				const loaded = loadConfig((pi.getSettings() as { piPrism?: unknown }).piPrism);
-				cfg = mutatedAttention ? applyPersistedAttention(loaded.cfg, attentionIO, c.cwd) : loaded.cfg;
-				if ((!cfg.attention.enabled || !cfg.attention.title) && attn.mark !== null) showMark(null);
+				const loaded = loadEffectiveConfig(c);
+				cfg = loaded.cfg;
+				attention.syncConfig();
 				install();
 				notifyWarnings(c, loaded.warnings);
 				if (loaded.warnings.length === 0) c.ui.notify("prism reloaded", "info");
 				return;
 			}
 			if (cmd === "attention") {
-				handleAttentionCommand(tokens.slice(1), c);
+				attention.handleCommand(tokens.slice(1), c);
 				return;
 			}
 			if (cmd === "enhance") {
