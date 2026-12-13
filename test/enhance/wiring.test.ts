@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
+import { type EditorFactory, EnhanceEditor } from "../../src/editor.ts";
 import { CONTEXT_RULES, type EnhanceReply, SYSTEM_PROMPT } from "../../src/enhance/index.ts";
 import { type EnhanceCall, harness } from "../support/harness.ts";
 import { paint, plain } from "../support/theme.ts";
@@ -56,13 +57,12 @@ test("enhance: Alt+E shows the progress line, sends the system prompt and the dr
 	const h = primed();
 	const release = heldReply(h);
 	const pending = h.press("alt+e");
-	// While the request is in flight the status sits in a rule between editor and status bar, laid out and coloured
-	// like pi's own working status in the editor's frame: edge to edge, in the frame's colour.
+	// While the request is in flight the status takes the editor's top border, laid out like pi's own working
+	// status: edge to edge. Nothing is added under the editor any more.
 	const status = "⠋ Enhancing prompt… 0.0s (Alt+E to cancel)";
-	const rule = h.renderWidget("pi-prism-enhance", 100)[0]!;
-	assert.equal(plain(rule), `── ${status} ${"─".repeat(100 - status.length - 4)}`);
-	assert.equal(rule, paint("thinkingOff", plain(rule)));
-	assert.deepEqual(h.widgetOptions["pi-prism-enhance"], { placement: "belowEditor" });
+	const top = () => plain(h.editor()!.render(100)[0]!);
+	assert.equal(top(), `── ${status} ${"─".repeat(100 - status.length - 4)}`);
+	assert.equal(h.widgets.has("pi-prism-enhance"), false);
 	assert.equal(h.enhanceCalls.length, 1);
 	assert.equal(h.enhanceCalls[0]!.systemPrompt, SYSTEM_PROMPT);
 	// The draft travels as a JSON string, so no line of it can read as an instruction to the model.
@@ -74,7 +74,8 @@ test("enhance: Alt+E shows the progress line, sends the system prompt and the dr
 	await pending;
 	assert.deepEqual(h.editorWrites, ["ENHANCED"]);
 	assert.deepEqual(h.toasts.at(-1), ["Prompt enhanced (0.0s)", "info"]);
-	assert.equal(h.widgets.has("pi-prism-enhance"), false);
+	// The reply landing handed the border back to pi.
+	assert.equal(top(), "─".repeat(100));
 	// The tick is gone; the footer's own poll interval may stay.
 	assert.ok(![...h.intervals.values()].some((i) => i.ms === 200));
 });
@@ -84,7 +85,7 @@ test("enhance: the progress line advances every 200 ms", async () => {
 	// The reply resolves on the abort, so cancelling below settles the request instead of leaving it dangling.
 	replyOnAbort(h);
 	const pending = h.press("alt+e");
-	const line = () => plain(h.renderWidget("pi-prism-enhance", 80)[0]!);
+	const line = () => plain(h.editor()!.render(80)[0]!);
 	const first = line();
 	h.tick(200);
 	const second = line();
@@ -100,19 +101,76 @@ test("enhance: the progress line advances every 200 ms", async () => {
 	await h.press("alt+e");
 	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement cancelled", "info"]);
 	await pending;
-	// The cancelled request cleared its own line; no request is left behind.
-	assert.equal(h.widgets.has("pi-prism-enhance"), false);
+	// The cancelled request handed the border back; no request is left behind.
+	assert.equal(line(), "─".repeat(80));
 });
 
-test("enhance: the progress rule takes the editor frame's colour, which follows the thinking level", async () => {
+test("enhance: the editor is replaced at session start, and a second session start keeps it", () => {
 	const h = primed();
+	assert.ok(h.editor() instanceof EnhanceEditor);
+	const factory = h.ctx.ui.getEditorComponent();
+	assert.equal(typeof factory, "function");
+	h.fire("session_start");
+	assert.equal(h.ctx.ui.getEditorComponent(), factory);
+	assert.ok(h.editor() instanceof EnhanceEditor);
+});
+
+test("enhance: with enhancement off the editor stays pi's own", () => {
+	const h = primed(() => ({ piPrism: { enhance: { enabled: false } } }));
+	assert.equal(h.ctx.ui.getEditorComponent(), undefined);
+	assert.equal(h.editor(), undefined);
+});
+
+test("enhance: the rule in the editor's frame is painted with the colour pi gave that editor", async () => {
+	const h = primed();
+	// pi copies the frame colour from its default editor onto a replacement; there it follows the thinking level.
+	(h.editor() as EnhanceEditor).borderColor = (text) => paint("thinkingHigh", text);
+	replyOnAbort(h);
+	const pending = h.press("alt+e");
+	const line = h.editor()!.render(100)[0]!;
+	assert.equal(line, paint("thinkingHigh", plain(line)));
+	await h.press("alt+e");
+	await pending;
+});
+
+test("enhance: while pi shows its own status in the editor's top border, the progress takes the bottom one", async () => {
+	const h = primed();
+	// What pi hands an embedding editor while the agent works.
+	(h.editor() as EnhanceEditor).setWorkingStatusIndicator({
+		kind: "working",
+		renderInBorder: () => "⠋ Working (esc to interrupt)",
+		renderSpinnerInBorder: () => "⠋",
+	} as unknown as Parameters<EnhanceEditor["setWorkingStatusIndicator"]>[0]);
+	replyOnAbort(h);
+	const pending = h.press("alt+e");
+	const lines = h.editor()!.render(100).map(plain);
+	assert.match(lines[0]!, /^── ⠋ Working \(esc to interrupt\) ─+$/);
+	assert.match(lines.at(-1)!, /^── ⠋ Enhancing prompt… \d+\.\ds \(Alt\+E to cancel\) ─+$/);
+	await h.press("alt+e");
+	await pending;
+	assert.equal(plain(h.editor()!.render(100).at(-1)!), "─".repeat(100));
+});
+
+test("enhance: another extension's editor is left alone, and the progress falls back to the line under the editor", async () => {
+	const foreign: EditorFactory = () => ({ render: () => [] }) as unknown as ReturnType<EditorFactory>;
+	const h = harness(() => ({}));
+	h.ctx.ui.setEditorComponent(foreign);
+	h.fire("session_start");
+	h.setEditor("fix the bug");
+	h.ctx.model = { ...MODEL };
 	h.ctx.thinkingLevel = "high";
 	replyOnAbort(h);
 	const pending = h.press("alt+e");
+	assert.equal(h.ctx.ui.getEditorComponent(), foreign);
+	// The fallback keeps its place under the editor, painted with the colour pi paints the frame with at that level.
+	const status = "⠋ Enhancing prompt… 0.0s (Alt+E to cancel)";
 	const rule = h.renderWidget("pi-prism-enhance", 100)[0]!;
+	assert.equal(plain(rule), `── ${status} ${"─".repeat(100 - status.length - 4)}`);
 	assert.equal(rule, paint("thinkingHigh", plain(rule)));
+	assert.deepEqual(h.widgetOptions["pi-prism-enhance"], { placement: "belowEditor" });
 	await h.press("alt+e");
 	await pending;
+	assert.equal(h.widgets.has("pi-prism-enhance"), false);
 });
 
 test("enhance: /prism enhance while a request runs cancels it like a second Alt+E", async () => {
@@ -121,7 +179,8 @@ test("enhance: /prism enhance while a request runs cancels it like a second Alt+
 	const pending = h.press("alt+e");
 	await h.prism()("enhance", h.ctx);
 	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement cancelled", "info"]);
-	assert.equal(h.widgets.has("pi-prism-enhance"), false);
+	// The command cancel handed the border back, as a second Alt+E does.
+	assert.equal(plain(h.editor()!.render(100)[0]!), "─".repeat(100));
 	assert.equal(h.enhanceCalls[0]!.options.signal.aborted, true);
 	await pending;
 	assert.deepEqual(h.editorWrites, []);
@@ -160,7 +219,8 @@ test("enhance: pressing Alt+E again cancels and the late reply lands nowhere", a
 	const first = h.press("alt+e");
 	await h.press("alt+e");
 	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement cancelled", "info"]);
-	assert.equal(h.widgets.has("pi-prism-enhance"), false);
+	// The cancel handed the border back to pi.
+	assert.equal(plain(h.editor()!.render(100)[0]!), "─".repeat(100));
 	assert.equal(h.enhanceCalls[0]!.options.signal.aborted, true);
 	const toastsAfterCancel = h.toasts.length;
 	release({ stopReason: "stop", content: [{ type: "text", text: "LATE" }] });
@@ -169,17 +229,19 @@ test("enhance: pressing Alt+E again cancels and the late reply lands nowhere", a
 	assert.equal(h.toasts.length, toastsAfterCancel);
 });
 
-test("enhance: a cancelled request's stale reply never touches the next request's widget or editor", async () => {
+test("enhance: a cancelled request's stale reply never touches the next request's border or editor", async () => {
 	const h = primed();
 	const releaseFirst = heldReply(h);
 	const first = h.press("alt+e");
 	await h.press("alt+e");
 	const releaseSecond = heldReply(h);
 	const second = h.press("alt+e");
-	assert.ok(h.widgets.has("pi-prism-enhance"));
+	// The second request owns the border now, and its line is fixed until the next tick.
+	const shown = h.editor()!.render(100)[0]!;
+	assert.match(plain(shown), /^── ⠋ Enhancing prompt… /);
 	releaseFirst({ stopReason: "stop", content: [{ type: "text", text: "STALE" }] });
 	await first;
-	assert.ok(h.widgets.has("pi-prism-enhance"));
+	assert.equal(h.editor()!.render(100)[0]!, shown);
 	assert.deepEqual(h.editorWrites, []);
 	releaseSecond({ stopReason: "stop", content: [{ type: "text", text: "SECOND" }] });
 	await second;
@@ -232,20 +294,20 @@ test("enhance: a request that runs past 60 s is aborted and reported", async () 
 	assert.equal(call!.options.signal.aborted, true);
 	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement timed out", "warning"]);
 	assert.deepEqual(h.editorWrites, []);
-	// The timeout settled the flow itself, so the line and its tick are gone before the reply lands.
-	assert.equal(h.widgets.has("pi-prism-enhance"), false);
+	// The timeout settled the flow itself, so the border and its tick are back to pi's before the reply lands.
+	assert.equal(plain(h.editor()!.render(100)[0]!), "─".repeat(100));
 	assert.ok(![...h.intervals.values()].some((i) => i.ms === 200));
 });
 
-test("enhance: a provider whose promise never settles still loses the line at 60 s and Alt+E starts over", async (t: TestContext) => {
+test("enhance: a provider whose promise never settles still loses the status at 60 s and Alt+E starts over", async (t: TestContext) => {
 	t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
 	const h = primed();
 	// The provider ignores the abort entirely: the promise never resolves, so the settle path never runs.
 	h.replyEnhance(() => new Promise<EnhanceReply>(() => {}));
 	const stranded = h.press("alt+e");
 	h.flushTimeouts();
-	// The timeout settles the request on its own: no line, no tick, the timeout named in a warning.
-	assert.equal(h.widgets.has("pi-prism-enhance"), false);
+	// The timeout settles the request on its own: no status in the border, no tick, the timeout named in a warning.
+	assert.equal(plain(h.editor()!.render(100)[0]!), "─".repeat(100));
 	assert.ok(![...h.intervals.values()].some((i) => i.ms === 200));
 	assert.ok(![...h.timeouts.values()].some((timer) => timer.ms === 60_000));
 	assert.deepEqual(h.toasts.at(-1), ["Prompt enhancement timed out", "warning"]);
@@ -311,7 +373,8 @@ test("enhance: it works with the status bar off", async () => {
 	const h = primed(() => ({ piPrism: { enabled: false } }));
 	const release = heldReply(h);
 	const pending = h.press("alt+e");
-	assert.ok(h.widgets.has("pi-prism-enhance"));
+	// The status bar's switch does not gate this: the editor is still replaced, and still carries the status.
+	assert.match(plain(h.editor()!.render(100)[0]!), /^── ⠋ Enhancing prompt… /);
 	release({ stopReason: "stop", content: [{ type: "text", text: "ENHANCED" }] });
 	await pending;
 	assert.deepEqual(h.editorWrites, ["ENHANCED"]);

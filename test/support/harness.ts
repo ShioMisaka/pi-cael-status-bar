@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
-import type { TUI } from "@earendil-works/pi-tui";
+import type { EditorTheme, TUI } from "@earendil-works/pi-tui";
 import prism from "../../index.ts";
 import type { AttentionIO, AttentionPatch, PersistResult, SoundKind } from "../../src/attention/index.ts";
+import type { EditorFactory } from "../../src/editor.ts";
 import type { BranchEntryLike, EnhanceIO, EnhanceModel, EnhanceReply } from "../../src/enhance/index.ts";
 import type { GitRunner } from "../../src/git.ts";
 import type { EntryLike } from "../../src/session.ts";
@@ -48,10 +49,16 @@ export function harness(
 	type Footer = { render(width: number): string[]; dispose(): void };
 	let footer: Footer | undefined;
 	const tui = {
+		terminal: { rows: 30, columns: 100 },
 		requestRender: () => {
 			renders.n++;
 		},
 	} as unknown as TUI;
+	/** The least an editor needs from the app to be built and drawn: a frame colour and no key that matches. */
+	const editorTheme = { borderColor: (text: string) => text, selectList: {} } as unknown as EditorTheme;
+	const keybindings = { matches: () => false } as unknown as Parameters<EditorFactory>[2];
+	let editorFactory: EditorFactory | undefined;
+	let editorComponent: ReturnType<EditorFactory> | undefined;
 	let branch: string | null = options.branch ?? null;
 	const branchCbs = new Set<() => void>();
 	const gitCalls: [string[], string][] = [];
@@ -183,6 +190,12 @@ export function harness(
 				// Only the flow's own writes are recorded; `setEditor` below stands for the user typing.
 				editorWrites.push(text);
 			},
+			setEditorComponent: (factory: EditorFactory | undefined) => {
+				// pi's contract: the factory yields the component at once; undefined puts pi's default editor back.
+				editorFactory = factory;
+				editorComponent = factory?.(tui, editorTheme, keybindings);
+			},
+			getEditorComponent: () => editorFactory,
 			setWidget: (key: string, content: unknown, options?: unknown) => {
 				// pi's contract: content undefined clears the widget, so the map mirrors what pi would show.
 				if (content === undefined) widgets.delete(key);
@@ -278,6 +291,8 @@ export function harness(
 		editorWrites,
 		widgets,
 		widgetOptions,
+		/** The component the editor factory last built, as pi would be showing it. */
+		editor: () => editorComponent,
 		/** Renders a widget the way pi does: the factory gets (tui, theme), then the component gets a width. */
 		renderWidget: (key: string, width: number): string[] => {
 			const factory = widgets.get(key) as ((tui: TUI, theme: Theme) => { render(w: number): string[] }) | undefined;

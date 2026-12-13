@@ -167,7 +167,7 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
 
 ## 提示词增强（Enhance）
 
-按下 `Alt+E`，编辑器草稿会被交给模型改写，结果就地写回编辑器——pi 自带的撤销即可恢复原草稿。快捷键固定（没有对应设置），按的是**不带 Shift** 的字母 `e`——`Alt+Shift+E` 是另一个按键，按了没有反应。请求运行期间，编辑器与状态栏之间会显示一条横线 `── ⠋ Enhancing prompt… 1.2s (Alt+E to cancel) ───`——与 pi 工作时嵌在输入框边框里的状态同样的布局和颜色（边框颜色跟随思考档位）；再按一次 `Alt+E`，或运行 `/prism enhance`，即可取消（`Prompt enhancement cancelled`）。完成时以通知报告 `Prompt enhanced (1.8s)`，附带对话时为 `Prompt enhanced (1.8s · 2 turns, 2.1k chars)`。状态栏自身的开关不影响这里：`piPrism.enhance.enabled` 与 `piPrism.enabled` 相互独立；增强关闭时按 `Alt+E` 会得到一条警告（`Prompt enhancement is off`）。
+按下 `Alt+E`，编辑器草稿会被交给模型改写，结果就地写回编辑器——pi 自带的撤销即可恢复原草稿。快捷键固定（没有对应设置），按的是**不带 Shift** 的字母 `e`——`Alt+Shift+E` 是另一个按键，按了没有反应。请求运行期间，输入框自己的上边线换成 `── ⠋ Enhancing prompt… 1.2s (Alt+E to cancel) ───`，布局和颜色都与 pi 工作时的状态完全一致（边框色跟随思考档位）；agent 同时在工作时，上边线留给 pi 的状态，这条横线改画在输入框的下边线上；再按一次 `Alt+E`，或运行 `/prism enhance`，即可取消（`Prompt enhancement cancelled`）。完成时以通知报告 `Prompt enhanced (1.8s)`，附带对话时为 `Prompt enhanced (1.8s · 2 turns, 2.1k chars)`。状态栏自身的开关不影响这里：`piPrism.enhance.enabled` 与 `piPrism.enabled` 相互独立；增强关闭时按 `Alt+E` 会得到一条警告（`Prompt enhancement is off`）。
 
 不属于增强目标的草稿会被拒绝并保持原样，同时给出警告：空草稿（`Nothing to enhance`）、以 `/` 开头的草稿（`Commands are not enhanced`）、超过 20000 字符的草稿（`Draft is too long to enhance (>20000 chars)`）。请求没有落地也是警告：运行期间草稿或会话发生了变化（`Prompt not applied (draft changed)`）、60 秒内没有收到回复（`Prompt enhancement timed out`）、模型出错或拒绝改写（`Prompt enhancement failed (<reason>)`）。
 
@@ -176,6 +176,8 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
 `enhance.context.enabled`（默认开）会把当前分支最近完成的回合随请求附上作参考：只有用户文本与助手最终文本——绝无工具调用、工具结果或 thinking——新回合优先、只取完整回合，且只有在 `enhance.context.maxChars` 减去草稿长度后的额度内装得下才取，所以草稿很长时历史很少甚至没有，草稿本身仍会被增强。这段对话发给模型所在的 provider——`enhance.model` 指定了别的模型时，就是那个 provider。
 
 `enhance.systemPrompt`（内联）或 `enhance.promptFile`（文件路径，绝对路径或相对 pi 工作目录的相对路径；不展开 `~`；文件可读时优先生效）会整体替换内置提示词——附带对话时，保持其只作参考的规则仍会追加在后面。pi 折叠显示的大段粘贴（`[paste #N …]`）在改写后会恢复为展开内容——什么都不丢。`/prism enhance status` 一行显示当前生效的设置：`enhance on · model current (provider/id) · thinking lowest · context on, 3 turns, 8000 chars · Alt+E`。macOS 上需在终端开启 *Option as Meta*，否则该快捷键无法发送——可用 `/prism enhance` 代替。
+
+为了把状态画进输入框的边框，扩展会用一个薄薄的子类替换 pi 的输入框（基类 `CustomEditor` 正是 pi 构建默认输入框所用的那个）：内边距、自动补全、按键处理和撤销仍是 pi 的，而且整个会话用的是同一个输入框，所以改写之后 pi 的撤销依旧能恢复原草稿。替换只在 `piPrism.enhance.enabled` 打开时进行，并且不会接管别的扩展已经替换过的输入框——那种情况下状态改为显示在输入框下方的一条横线。如果某个扩展在本扩展启动之后又替换了输入框，边框就归它管：增强照常工作，只是没有状态行。
 
 ## 更新与卸载
 

@@ -26,6 +26,7 @@ import {
 } from "./src/attention/index.ts";
 import { PrismCard } from "./src/card.ts";
 import { type Config, DEFAULTS, loadConfig } from "./src/config.ts";
+import { type EnhanceFrame, enhanceEditor, newEnhanceFrame } from "./src/editor.ts";
 import {
 	begin,
 	doneLine,
@@ -68,7 +69,7 @@ export const PRISM_VERSION = "0.5.0";
 /** A request older than this is aborted as timed out; the flow, not the setting, owns the number. */
 const ENHANCE_TIMEOUT_MS = 60_000;
 
-/** pi's widget key for the enhancement progress line: one fixed key, so every exit path clears exactly what was shown. */
+/** pi's widget key for the fallback progress line under the editor: one fixed key, so every exit path clears exactly what was shown. */
 const ENHANCE_WIDGET_KEY = "pi-prism-enhance";
 
 /** Printed both by `/prism` with unknown words and by `/prism enhance` with extra ones. */
@@ -253,6 +254,12 @@ export default function prism(
 	// Reset in place (finish/begin mutate), never reassigned — a const keeps stale copies impossible.
 	const enh = initialEnhanceState();
 	let enhSpin = 0;
+	/** The frame the installed editor reads the progress from; it stays idle unless this extension owns the editor. */
+	const enhFrame: EnhanceFrame = newEnhanceFrame();
+	/** pi's editor while enhancement is on; its repaint handle is what a progress tick calls. */
+	const enhEditor = enhanceEditor(enhFrame);
+	/** Whether the editor showing the draft is the one above. With another extension's editor in place the progress is a line under the editor instead. */
+	let enhOwnsEditor = false;
 	let enhTick: TimerHandle | undefined;
 	let enhTimeout: TimerHandle | undefined;
 	const stopEnhTick = (): void => {
@@ -265,7 +272,46 @@ export default function prism(
 	};
 
 	/**
-	 * Aborts the in-flight request, stops its timers and drops the progress line. `toast` separates a
+	 * pi's editor is replaced only while enhancement is on, and only when no other extension has put its own in
+	 * place: taking that over would break the other extension's keys, so the progress then shows under the editor.
+	 */
+	const installEnhanceEditor = (ui: ExtensionContext["ui"]): void => {
+		const current = ui.getEditorComponent();
+		enhOwnsEditor = cfg.enhance.enabled && (current === undefined || current === enhEditor.factory);
+		if (enhOwnsEditor) ui.setEditorComponent(enhEditor.factory);
+	};
+
+	/** Shows the progress in the editor's frame, or as the line under the editor when another extension owns it. */
+	const showEnhanceProgress = (status: string, c: ExtensionContext): void => {
+		if (enhOwnsEditor) {
+			enhFrame.line = status;
+			enhEditor.repaint();
+			return;
+		}
+		c.ui.setWidget(
+			ENHANCE_WIDGET_KEY,
+			// A component, not a string array: pi indents string widgets by one column on each side, which would leave
+			// the rule short of the editor's edges.
+			(_tui, theme) => ({
+				render: (width: number) => [statusRule(width, status, frameColor(theme, c.thinkingLevel))],
+				invalidate() {},
+			}),
+			{ placement: "belowEditor" },
+		);
+	};
+
+	/** Drops the progress wherever it is being shown. */
+	const clearEnhanceProgress = (): void => {
+		if (enhOwnsEditor) {
+			enhFrame.line = undefined;
+			enhEditor.repaint();
+			return;
+		}
+		ctx?.ui.setWidget(ENHANCE_WIDGET_KEY, undefined);
+	};
+
+	/**
+	 * Aborts the in-flight request, stops its timers and drops the progress. `toast` separates a
 	 * user-facing cancel (a second Alt+E, /prism reload) from the paths outside the flow (shutdown,
 	 * session start), where a confirmation would only be noise.
 	 */
@@ -277,7 +323,7 @@ export default function prism(
 		finish(enh);
 		stopEnhTick();
 		stopEnhTimeout();
-		ctx?.ui.setWidget(ENHANCE_WIDGET_KEY, undefined);
+		clearEnhanceProgress();
 		controller?.abort();
 		if (toast) ctx?.ui.notify("Prompt enhancement cancelled", "info");
 	};
@@ -301,8 +347,8 @@ export default function prism(
 		c.model === undefined ? "none" : `${c.model.provider}/${c.model.id}`;
 
 	/**
-	 * The Alt+E flow: rewrite the editor draft in place with a model, a progress line between editor and
-	 * status bar while the request runs, and a write-back that never overwrites a draft the user touched.
+	 * The Alt+E flow: rewrite the editor draft in place with a model, the request's status in the editor's top
+	 * border while it runs, and a write-back that never overwrites a draft the user touched.
 	 */
 	const runEnhance = async (c: ExtensionContext): Promise<void> => {
 		// The trigger order is fixed: mode and setting are refused before a second Alt+E can cancel,
@@ -353,18 +399,7 @@ export default function prism(
 		const controller = new AbortController();
 		begin(enh, { sessionId: c.sessionManager.getSessionId(), draft }, controller, startedAt, turnCount);
 		const showProgress = (): void => {
-			const status = progressLine(Date.now() - startedAt, enhSpin++, "Alt+E");
-			// A component, not a string array: pi indents string widgets by one column on each side, which would leave the
-			// rule short of the editor's edges. Laid out and coloured like pi's own working status in the editor's top
-			// rule, it reads as part of the frame rather than as a message under it.
-			c.ui.setWidget(
-				ENHANCE_WIDGET_KEY,
-				(_tui, theme) => ({
-					render: (width: number) => [statusRule(width, status, frameColor(theme, c.thinkingLevel))],
-					invalidate() {},
-				}),
-				{ placement: "belowEditor" },
-			);
+			showEnhanceProgress(progressLine(Date.now() - startedAt, enhSpin++, "Alt+E"), c);
 		};
 		enhSpin = 0;
 		showProgress();
@@ -381,7 +416,7 @@ export default function prism(
 			controller.abort();
 			stopEnhTick();
 			stopEnhTimeout();
-			c.ui.setWidget(ENHANCE_WIDGET_KEY, undefined);
+			clearEnhanceProgress();
 			finish(enh);
 			c.ui.notify("Prompt enhancement timed out", "warning");
 		}, ENHANCE_TIMEOUT_MS);
@@ -397,7 +432,7 @@ export default function prism(
 		if (enh.controller !== controller) return;
 		stopEnhTick();
 		stopEnhTimeout();
-		c.ui.setWidget(ENHANCE_WIDGET_KEY, undefined);
+		clearEnhanceProgress();
 		// The draft is read back from the editor, not held: whatever was typed since is not ours to overwrite.
 		const target = sameTarget(enh, { sessionId: c.sessionManager.getSessionId(), draft: c.ui.getEditorText() });
 		const elapsed = Date.now() - startedAt;
@@ -465,6 +500,7 @@ export default function prism(
 	const install = (): void => {
 		if (ctx?.mode !== "tui") return;
 		ctx.ui.setFooter(cfg.enabled ? factory : undefined);
+		installEnhanceEditor(ctx.ui);
 		// `setFooter` disposes the previous footer, which clears the timers; resume them when a run is in flight.
 		if (run.status === "running") {
 			startSlow();
