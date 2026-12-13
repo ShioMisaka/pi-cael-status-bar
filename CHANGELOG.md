@@ -10,9 +10,6 @@
 
 ### Fixed
 
-- The compact command rows read pi's own failure sentences: a failed command shows its `exit N` again (pi appends `Command exited with code N`, which the rows never matched), a bare `Command terminated without an exit code` or `Command timed out after …` names itself as the row's note, and an aborted command's `Command aborted` becomes the note.
-- Compact row counts follow pi's own line-count rule: a file that ends in a newline no longer counts one line too many, interior blank lines count, and pi's truncation notice paragraph (`[Showing lines …]`, `[N more lines in file …]`) no longer counts as a line of read, bash, grep, find or ls output.
-- A print-mode Prism instance no longer hands out the compact tool renderers: the resolver, like the animation tick and the thinking status, acts only in a tui session.
 - A message whose first delta lands right after pi's event loop resumes from a stall is no longer a tps sample, so a subagent starting in-process no longer reads as thousands of tokens per second.
 
 ## [0.6.0] - 2026-12-13
