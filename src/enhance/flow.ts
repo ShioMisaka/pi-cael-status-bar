@@ -26,27 +26,17 @@ export interface EnhanceState {
 	status: EnhanceStatus;
 	controller: AbortController | undefined;
 	snapshot: EnhanceSnapshot | undefined;
-	startMs: number;
-	turnCount: number;
 }
 
 export function initialState(): EnhanceState {
-	return { status: "idle", controller: undefined, snapshot: undefined, startMs: 0, turnCount: 0 };
+	return { status: "idle", controller: undefined, snapshot: undefined };
 }
 
-/** Marks a request as in flight; `now` and `turnCount` feed the progress and completion lines later. */
-export function begin(
-	state: EnhanceState,
-	snapshot: EnhanceSnapshot,
-	controller: AbortController,
-	now: number,
-	turnCount: number,
-): void {
+/** Marks a request as in flight with its target snapshot and abort controller. */
+export function begin(state: EnhanceState, snapshot: EnhanceSnapshot, controller: AbortController): void {
 	state.status = "enhancing";
 	state.controller = controller;
 	state.snapshot = snapshot;
-	state.startMs = now;
-	state.turnCount = turnCount;
 }
 
 export function finish(state: EnhanceState): void {
@@ -160,7 +150,8 @@ export function formatEnhanceStatus(
 	},
 	currentModel: string,
 ): string {
-	const model = s.model.length > 0 ? s.model : `current (${currentModel})`;
+	const modelRef = s.model.trim();
+	const model = modelRef.length > 0 ? modelRef : `current (${currentModel})`;
 	const context = s.context.enabled ? `on, ${s.context.turns} turns, ${s.context.maxChars} chars` : "off";
 	return `enhance ${s.enabled ? "on" : "off"} · model ${model} · thinking ${s.thinking} · context ${context} · Alt+E`;
 }

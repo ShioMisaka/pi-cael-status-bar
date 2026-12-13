@@ -397,7 +397,7 @@ export default function prism(
 		const startedAt = Date.now();
 		// The request deliberately ignores ctx.signal: an agent Esc'd mid-run must not cancel a rewrite.
 		const controller = new AbortController();
-		begin(enh, { sessionId: c.sessionManager.getSessionId(), draft }, controller, startedAt, turnCount);
+		begin(enh, { sessionId: c.sessionManager.getSessionId(), draft }, controller);
 		const showProgress = (): void => {
 			showEnhanceProgress(progressLine(Date.now() - startedAt, enhSpin++, "Alt+E"), c);
 		};

@@ -87,3 +87,16 @@ test("enhance: recentTurns drops a turn whose user or assistant half is blank", 
 		{ role: "assistant", content: "a1" },
 	]);
 });
+
+test("enhance: recentTurns exits immediately when the draft leaves no budget room", () => {
+	let touched = 0;
+	const entries = new Proxy([] as BranchEntryLike[], {
+		get(target, prop, receiver) {
+			if (prop === "length") touched++;
+			return Reflect.get(target, prop, receiver);
+		},
+	});
+	assert.deepEqual(recentTurns(entries, { draft: "x".repeat(100), maxTurns: 3, maxChars: 100 }), []);
+	assert.deepEqual(recentTurns(entries, { draft: "x".repeat(120), maxTurns: 3, maxChars: 100 }), []);
+	assert.equal(touched, 0);
+});

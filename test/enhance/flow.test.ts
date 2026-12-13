@@ -29,11 +29,10 @@ test("enhance: begin, sameTarget and finish track the request's own target", () 
 	const state = initialState();
 	const snapshot: EnhanceSnapshot = { sessionId: "s1", draft: "d" };
 	const controller = new AbortController();
-	begin(state, snapshot, controller, 1000, 2);
+	begin(state, snapshot, controller);
 	assert.equal(state.status, "enhancing");
 	assert.equal(state.controller, controller);
-	assert.equal(state.startMs, 1000);
-	assert.equal(state.turnCount, 2);
+	assert.deepEqual(state.snapshot, snapshot);
 	assert.equal(sameTarget(state, { sessionId: "s1", draft: "d" }), true);
 	// The draft changed while the request was in flight, so the write-back must not apply.
 	assert.equal(sameTarget(state, { sessionId: "s1", draft: "changed" }), false);
@@ -94,6 +93,10 @@ test("enhance: formatEnhanceStatus prints one line and parseEnhanceArgs accepts 
 	assert.equal(
 		formatEnhanceStatus({ ...defaults, model: "zai/glm-5.3-air" }, "p/m"),
 		"enhance on · model zai/glm-5.3-air · thinking lowest · context on, 3 turns, 8000 chars · Alt+E",
+	);
+	assert.equal(
+		formatEnhanceStatus({ ...defaults, model: "   " }, "p/m"),
+		"enhance on · model current (p/m) · thinking lowest · context on, 3 turns, 8000 chars · Alt+E",
 	);
 	assert.equal(
 		formatEnhanceStatus({ ...defaults, enabled: false }, "p/m"),

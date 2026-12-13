@@ -48,6 +48,7 @@ export function recentTurns(
 	opts: { draft: string; maxTurns: number; maxChars: number },
 ): RefMessage[] {
 	const room = opts.maxChars - opts.draft.length;
+	if (room <= 0) return [];
 	const newestFirst: RefMessage[][] = [];
 	let pending: string | undefined;
 	for (let i = entries.length - 1; i >= 0; i--) {
