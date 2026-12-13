@@ -91,7 +91,7 @@ const grepSummary = (a: Record<string, unknown>, look: Look): string => {
 	let text =
 		look.brush.fg("accent", `/${pattern}/`) + look.brush.fg("toolOutput", " in ") + pathText(a.path, look, ".");
 	if (glob) text += look.brush.fg("toolOutput", ` (${glob})`);
-	if (a.limit !== undefined) text += look.brush.fg("toolOutput", ` limit ${String(a.limit)}`);
+	if (a.limit != null) text += look.brush.fg("toolOutput", ` limit ${String(a.limit)}`);
 	return text;
 };
 
@@ -102,7 +102,7 @@ const searchSummary = (tool: "find" | "ls", a: Record<string, unknown>, look: Lo
 				look.brush.fg("toolOutput", " in ") +
 				pathText(a.path, look, ".")
 			: pathText(a.path, look, ".");
-	return head + (a.limit !== undefined ? look.brush.fg("toolOutput", ` (limit ${String(a.limit)})`) : "");
+	return head + (a.limit != null ? look.brush.fg("toolOutput", ` (limit ${String(a.limit)})`) : "");
 };
 
 /** The one-line argument summary of a call: pi's collapsed header, with paths shortened so the row fits. */
@@ -188,9 +188,14 @@ const shellMetrics = (
 ): string[] => {
 	const metrics: string[] = [];
 	if (isError) {
-		// pi appends a status sentence when a command fails; the exit code inside it is all a failed command gets to count.
-		const code = /exit code (\d+)/.exec(text);
-		if (code) metrics.push(look.brush.fg("error", `exit ${code[1]}`));
+		// pi appends its status sentence after the command's output, so a log line of the command's own can say `exit code N`
+		// first; the code comes from the sentence pi appended last, and from no earlier line, matching errorNote's skip.
+		let code: string | undefined;
+		for (const line of text.split("\n")) {
+			const match = FAILED_SENTENCE.exec(line.trim());
+			if (match) code = match[1];
+		}
+		if (code !== undefined) metrics.push(look.brush.fg("error", `exit ${code}`));
 	} else if (text !== "") {
 		metrics.push(look.brush.fg("dim", `${countLines(text)} lines`));
 	}
@@ -282,12 +287,11 @@ export function metricsOf(
 	return metrics;
 }
 
-/** pi's own closing sentences for a failed command: they say why the tool failed, not what it failed on. */
-const STATUS_SENTENCES = [
-	/^Command failed with exit code \d+$/,
-	/^Command terminated without an exit code$/,
-	/^Command timed out after /,
-];
+/** pi's closing sentence for a failed command's exit code; the capture is what `shellMetrics` reads the code from. */
+const FAILED_SENTENCE = /^Command failed with exit code (\d+)$/;
+
+/** pi's closing sentences for a failed command: they say why the tool failed, not what it failed on, so an error note skips them. */
+const STATUS_SENTENCES = [FAILED_SENTENCE, /^Command terminated without an exit code$/, /^Command timed out after /];
 
 /** The one-line error note: the first line of the error text that says something, in the error colour. */
 export function errorNote(tool: Builtin, result: ResultLike | undefined, look: Look): string {

@@ -89,6 +89,11 @@ test("callSummary: each tool's argument summary in pi's colours", () => {
 		callSummary("ls", { path: "docs", limit: 5 }, LOOK),
 		`${paint("accent", "docs")}${paint("toolOutput", " (limit 5)")}`,
 	);
+	assert.equal(
+		callSummary("ls", { path: "docs", limit: null }, LOOK),
+		paint("accent", "docs"),
+		"a null limit is an omitted argument, not `limit null`",
+	);
 });
 
 test("metricsOf: lines, edits, matches, results, entries, exit codes, limits and truncation", () => {
@@ -120,6 +125,11 @@ test("metricsOf: lines, edits, matches, results, entries, exit codes, limits and
 		paint("warning", "⚠ truncated"),
 	]);
 	assert.deepEqual(m("bash", {}, text("out\nCommand failed with exit code 3"), true), [paint("error", "exit 3")]);
+	assert.deepEqual(
+		m("bash", {}, text("Command failed with exit code 1\nCommand failed with exit code 2"), true),
+		[paint("error", "exit 2")],
+		"the code comes from pi's appended sentence, the last one, not an earlier line of the command's own log",
+	);
 	assert.deepEqual(m("read", {}, text("File not found"), true), []);
 	assert.deepEqual(m("grep", {}, text("")), []);
 	assert.deepEqual(m("bash", {}), []);
