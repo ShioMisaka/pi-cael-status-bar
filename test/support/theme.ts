@@ -82,7 +82,7 @@ export const rgb = (hex: string): string => {
 	return `\x1b[38;2;${r};${g};${b}m`;
 };
 
-// Nerd Font glyphs by name: oct-cpu, md-database, md-folder, dev-git_branch, md-tools, fa-users, md-pulse, md-clock, md-sigma, pl triangle, pl right/left caps.
+// Nerd Font glyphs by name: oct-cpu, md-database, md-folder, dev-git_branch, md-tools, fa-users, md-pulse, md-clock, md-sigma, fa-file_alt, pl triangle, pl right/left caps.
 export const MODEL = "\u{F4BC}",
 	CTX = "\u{F01BC}",
 	DIR = "\u{F024B}",
@@ -92,5 +92,6 @@ export const MODEL = "\u{F4BC}",
 	UP = "\u{F0954}",
 	TOK = "\u{F04A0}",
 	USERS = "\u{F0C0}",
+	FILE = "\u{F15C}",
 	ARROW = "\uE0B0",
 	ARROW_L = "\uE0B2";
