@@ -119,7 +119,9 @@ export function callSummary(tool: Builtin, args: unknown, look: Look): string {
 		case "edit":
 			return pathText(a.file_path ?? a.path, look);
 		case "write":
-			return pathText(a.file_path, look);
+			// pi's write schema names the parameter `path` (read and edit name it `file_path`), and pi's renderer
+			// accepts either, so the summary reads both too.
+			return pathText(a.file_path ?? a.path, look);
 		case "grep":
 			return grepSummary(a, look);
 		case "find":

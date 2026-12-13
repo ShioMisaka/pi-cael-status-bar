@@ -73,6 +73,8 @@ test("callSummary: each tool's argument summary in pi's colours", () => {
 	);
 	assert.equal(plain(callSummary("bash", { command: "" }, LOOK)), "");
 	assert.equal(callSummary("write", { file_path: "index.ts" }, LOOK), paint("accent", "index.ts"));
+	// pi's write schema names the parameter `path`; the tolerant read keeps a file_path-shaped call working too.
+	assert.equal(callSummary("write", { path: "index.ts" }, LOOK), paint("accent", "index.ts"));
 	assert.equal(
 		callSummary("grep", { pattern: "TODO", path: "src", glob: "*.ts", limit: 50 }, LOOK),
 		`${paint("accent", "/TODO/")}${paint("toolOutput", " in ")}${paint("accent", "src")}${paint("toolOutput", " (*.ts)")}${paint("toolOutput", " limit 50")}`,
