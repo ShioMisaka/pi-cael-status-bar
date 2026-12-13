@@ -150,7 +150,19 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 		ctx && host
 			? footerLines(
 					width,
-					{ ctx, host, cfg, run, tools, tps, git: reader, spin, agentTokens, sess: sessionStatsCached },
+					{
+						ctx,
+						host,
+						cfg,
+						run,
+						tools,
+						tps,
+						git: reader,
+						spin,
+						agentTokens,
+						agents: attention.active(),
+						sess: sessionStatsCached,
+					},
 					Date.now(),
 				)
 			: [];

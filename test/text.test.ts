@@ -36,13 +36,14 @@ test("ICONS: every nerd glyph is one pinned Nerd Font v3 code point; both sets s
 	for (const [use, g] of Object.entries(ICONS.nerd))
 		assert.ok(ranges.test(g), `${use}: U+${g.codePointAt(0)!.toString(16).toUpperCase()} is outside Nerd Font v3`);
 	assert.deepEqual(Object.keys(ICONS.nerd).sort(), Object.keys(ICONS.ascii).sort());
-	// oct-cpu · md-database · md-folder · dev-git_branch · md-tools · md-pulse · md-clock · md-sigma
+	// oct-cpu · md-database · md-folder · dev-git_branch · md-tools · fa-users · md-pulse · md-clock · md-sigma
 	assert.deepEqual(ICONS.nerd, {
 		model: "\u{F4BC}",
 		ctx: "\u{F01BC}",
 		dir: "\u{F024B}",
 		git: "\uE725",
 		tools: "\u{F1064}",
+		agents: "\u{F0C0}",
 		run: "\u{F0430}",
 		up: "\u{F0954}",
 		toolCount: "\u{F1064}",
@@ -54,6 +55,7 @@ test("ICONS: every nerd glyph is one pinned Nerd Font v3 code point; both sets s
 		dir: "",
 		git: "git:",
 		tools: "",
+		agents: "",
 		run: "",
 		up: "up",
 		toolCount: "tools",

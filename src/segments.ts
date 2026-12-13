@@ -5,7 +5,8 @@ import { type Color, truncateToWidth, visibleWidth } from "@earendil-works/pi-tu
 
 /**
  * Drop order. Each row sheds its lowest-priority segment first (rightmost on ties); a fallback's shorter
- * form carries a lower priority, so it is shortened further before anything else goes.
+ * form carries a lower priority, so it is shortened further before anything else goes. Row 2's subagent
+ * counts drop before the tool groups, and nothing else on the row drops after them.
  */
 export const PRI = {
 	model: 100,
@@ -17,6 +18,7 @@ export const PRI = {
 
 	tools: 100,
 	toolsCount: 50,
+	agents: 60,
 
 	head: 100,
 	tps: 46,

@@ -7,7 +7,7 @@ import { PrismCard } from "../src/card.ts";
 import { GIT_POLL_MS } from "../src/git.ts";
 import { blocksOf, cellsOf, coveredCells } from "./support/cells.ts";
 import { harness, LEAD, rowStarting, rowWith } from "./support/harness.ts";
-import { ARROW, ARROW_L, CTX, DIR, GIT, MODEL, plain, RUN, TOOLS } from "./support/theme.ts";
+import { ARROW, ARROW_L, CTX, DIR, GIT, MODEL, plain, RUN, TOOLS, USERS } from "./support/theme.ts";
 
 /** One assistant message starts streaming now; `chars` of text arrive 1 s later. */
 const stream = (h: ReturnType<typeof harness>, t: TestContext, chars = 400): void => {
@@ -512,4 +512,28 @@ test("wiring: Σ adds what subagents spent live, minus whatever the session's en
 	assert.equal(sigma(), "173", "a reload keeps the live count");
 	h.fire("session_start");
 	assert.equal(sigma(), "170", "a new session starts from the entries alone");
+});
+test("wiring: row 2 lists the subagents and workflows attention tracks, across runs, until they finish or are disposed", () => {
+	const h = harness();
+	h.fire("session_start");
+	assert.equal(h.rows().length, 2, "no tools, no agents: row 2 is empty");
+	h.emit("subagents:created", { id: "a" });
+	h.emit("subagents:created", { id: "b" });
+	h.emit("subagents:workflow_started", { id: "wf" });
+	assert.equal(plain(h.rows()[1]!), ` ${USERS} 2 agents · ${USERS} 1 workflow`, "no tools: the lead, then the counts");
+	h.fire("agent_start");
+	h.fire("tool_execution_start", { toolCallId: "t1", toolName: "read" });
+	assert.equal(plain(h.rows()[1]!), ` ${TOOLS}  ◐ read 0.0s · ${USERS} 2 agents · ${USERS} 1 workflow`);
+	h.emit("subagents:completed", { id: "a" });
+	assert.equal(plain(h.rows()[1]!), ` ${TOOLS}  ◐ read 0.0s · ${USERS} 1 agent · ${USERS} 1 workflow`);
+	h.emit("subagents:disposed", {});
+	h.fire("tool_execution_end", { toolCallId: "t1", toolName: "read", result: "", isError: false });
+	h.fire("agent_end", { messages: [] });
+	// The finished tool group stays on row 2 until the next agent_start (agent_end clears only running tools),
+	// so the row count stays at three; what the dispose must have removed is every subagent count.
+	assert.equal(plain(h.rows()[1]!), ` ${TOOLS}  ✓ read ×1`);
+	assert.ok(
+		h.rows().every((r) => !plain(r).includes(USERS)),
+		"no count survives the dispose",
+	);
 });

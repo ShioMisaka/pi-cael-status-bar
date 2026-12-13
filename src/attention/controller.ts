@@ -41,6 +41,12 @@ interface AttentionController {
 	resolveConfig(loaded: AttentionConfig, cwd: string): AttentionConfig;
 	/** Clears an active tab dot when updated config disables attention or title marks. */
 	syncConfig(): void;
+	/**
+	 * Splits the tracked background set into plain agents and workflows: the set holds background agents,
+	 * workflows and the agents a workflow owns. A foreground `Agent` call never emits `subagents:created`
+	 * and is already on the row as a running tool.
+	 */
+	active(): { agents: number; workflows: number };
 	/** Clears any active dot, cancels pending rename timer, and resets attention state (session_start / session_shutdown). */
 	reset(): void;
 	onAgentStart(): void;
@@ -61,8 +67,10 @@ function eventIdOf(data: unknown): string | undefined {
 }
 
 /** Prefixes workflow ids so they cannot collide with subagent ids in the running set. */
+const WORKFLOW_PREFIX = "workflow:";
+
 function workflowKey(id: string | undefined): string | undefined {
-	return id === undefined ? undefined : `workflow:${id}`;
+	return id === undefined ? undefined : `${WORKFLOW_PREFIX}${id}`;
 }
 
 /** Copies one persisted global key onto `target` unless the project `.pi/settings.json` overrides that key. */
@@ -152,6 +160,15 @@ export function createAttention(deps: AttentionControllerDeps): AttentionControl
 		syncConfig: () => {
 			const cfg = getConfig();
 			if ((!cfg.enabled || !cfg.title) && state.mark !== null) showMark(null);
+		},
+		active: () => {
+			let agents = 0;
+			let workflows = 0;
+			for (const key of state.running) {
+				if (key.startsWith(WORKFLOW_PREFIX)) workflows++;
+				else agents++;
+			}
+			return { agents, workflows };
 		},
 		reset: () => {
 			if (state.mark !== null) showMark(null);

@@ -2,7 +2,10 @@ import { sliceByColumn, visibleWidth } from "@earendil-works/pi-tui";
 
 // ── Icons and formatters ─────────────────────────────────────────────────────
 
-export type Icons = Record<"model" | "ctx" | "dir" | "git" | "tools" | "run" | "up" | "toolCount" | "tok", string>;
+export type Icons = Record<
+	"model" | "ctx" | "dir" | "git" | "tools" | "agents" | "run" | "up" | "toolCount" | "tok",
+	string
+>;
 
 /**
  * Nerd Font v3 code points, by glyph name on https://www.nerdfonts.com/cheat-sheet. Icons are written as
@@ -15,6 +18,7 @@ export const NF = {
 	mdFolder: 0xf024b, // nf-md-folder
 	devGitBranch: 0xe725, // nf-dev-git_branch
 	mdTools: 0xf1064, // nf-md-tools
+	faUsers: 0xf0c0, // nf-fa-users
 	mdPulse: 0xf0430, // nf-md-pulse
 	mdClock: 0xf0954, // nf-md-clock
 	mdSigma: 0xf04a0, // nf-md-sigma
@@ -31,12 +35,24 @@ export const ICONS = {
 		dir: glyph(NF.mdFolder),
 		git: glyph(NF.devGitBranch),
 		tools: glyph(NF.mdTools),
+		agents: glyph(NF.faUsers),
 		run: glyph(NF.mdPulse),
 		up: glyph(NF.mdClock),
 		toolCount: glyph(NF.mdTools),
 		tok: glyph(NF.mdSigma),
 	},
-	ascii: { model: "", ctx: "ctx", dir: "", git: "git:", tools: "", run: "", up: "up", toolCount: "tools", tok: "tok" },
+	ascii: {
+		model: "",
+		ctx: "ctx",
+		dir: "",
+		git: "git:",
+		tools: "",
+		agents: "",
+		run: "",
+		up: "up",
+		toolCount: "tools",
+		tok: "tok",
+	},
 } satisfies Record<"nerd" | "ascii", Icons>;
 
 const BAR_CHARS = { nerd: ["█", "░"], ascii: ["#", "-"] } satisfies Record<"nerd" | "ascii", readonly [string, string]>;
