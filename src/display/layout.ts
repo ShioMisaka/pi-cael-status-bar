@@ -17,6 +17,14 @@ export function frameAt(now: number): string {
 	return SPIN[Math.floor(now / 200) % SPIN.length]!;
 }
 
+// The footer's `fmtDuration` speaks in tenths of a second because it measures runs; a tool call is often done
+// in a few dozen milliseconds, and `0.0s` says nothing.
+export function durationText(ms: number): string {
+	if (!Number.isFinite(ms)) return "0ms";
+	const whole = Math.max(0, Math.round(ms));
+	return whole < 1000 ? `${whole}ms` : fmtDuration(whole);
+}
+
 /** Where a call stands: still streaming or executing, succeeded, failed. */
 export type Mark = "running" | "ok" | "fail";
 
@@ -63,7 +71,7 @@ export function headerLine(h: HeaderInput, look: Look, width: number): string {
 	// A running call shows its elapsed time in the finished duration's slot, at the same priority, so the row's
 	// shape never changes at the moment the result lands.
 	const ms = h.mark === "running" ? h.elapsedMs : h.durationMs;
-	if (ms !== undefined) right.push(seg(look.brush.fg("dim", fmtDuration(ms)), 40));
+	if (ms !== undefined) right.push(seg(look.brush.fg("dim", durationText(ms)), 40));
 	// The left side is sticky: a narrow row sheds the duration, then the metrics, and only a terminal narrower
 	// than the name and summary cuts the left itself — one line at every width, never wider than asked.
 	return fit([seg(left, 100, { sticky: true })], width, () => look.brush.fg("dim", " · "), undefined, right);
