@@ -69,12 +69,10 @@ export function headerLine(h: HeaderInput, look: Look, width: number): string {
 	return fit([seg(left, 100, { sticky: true })], width, () => look.brush.fg("dim", " · "), undefined, right);
 }
 
-/** The one-line error note, indented to the summary's column and cut to the width; `""` when nothing fits. The look rides along for signature symmetry with `headerLine`: the note arrives pre-painted by `errorNote`, so nothing here paints. */
-export function noteLine(h: HeaderInput, _look: Look, note: string, width: number): string {
+/** The one-line error note under its header: the note arrives pre-painted by `errorNote`, so the only work here is cutting it to the width left of its indent, with `""` when nothing fits because bare indent spaces would render as a blank transcript line. The indent is the summary's start column, so an error reads as part of the same row rather than as a stray line. */
+export function noteLine(h: HeaderInput, note: string, width: number): string {
 	const icon = toolIcon(h.tool, h.icons);
-	// The note starts at the summary's column, so an error reads as part of the same row, not as a stray line.
 	const indent = h.pad + 2 + (icon === "" ? 0 : 2) + h.tool.padEnd(5).length + 1;
-	// An empty result means `""` too: returning bare indent spaces would render a blank transcript line.
 	const noteText = truncateToWidth(note, width - indent, "…");
 	return noteText === "" ? "" : `${" ".repeat(indent)}${noteText}`;
 }

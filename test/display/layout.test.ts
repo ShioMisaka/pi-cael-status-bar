@@ -84,14 +84,11 @@ test("headerLine: a theme that lacks a token colours the name muted instead of f
 });
 
 test("noteLine: indented under the summary and cut to the width; nothing when there is no room", () => {
-	assert.equal(plain(noteLine(base({}), LOOK, paint("error", "boom"), 80)), `${" ".repeat(11)}boom`);
+	assert.equal(plain(noteLine(base({}), paint("error", "boom"), 80)), `${" ".repeat(11)}boom`);
 	assert.equal(
-		noteLine(base({ icons: "ascii" }), LOOK, paint("error", "boom"), 80),
+		noteLine(base({ icons: "ascii" }), paint("error", "boom"), 80),
 		`${" ".repeat(9)}${paint("error", "boom")}`,
 	);
-	assert.equal(
-		plain(noteLine(base({}), LOOK, paint("error", "x".repeat(100)), 20)),
-		`${" ".repeat(11)}${"x".repeat(8)}…`,
-	);
-	assert.equal(noteLine(base({}), LOOK, paint("error", "boom"), 11), "");
+	assert.equal(plain(noteLine(base({}), paint("error", "x".repeat(100)), 20)), `${" ".repeat(11)}${"x".repeat(8)}…`);
+	assert.equal(noteLine(base({}), paint("error", "boom"), 11), "");
 });
