@@ -28,7 +28,7 @@ export const NF = {
 	faFolderO: 0xf114, // nf-fa-folder_o
 	faPencilSquareO: 0xf044, // nf-fa-pencil_square_o
 	faFloppyO: 0xf0c7, // nf-fa-floppy_o
-	codTerminalBash: 0xebca, // nf-cod-terminal_bash
+	codTerminal: 0xea85, // nf-cod-terminal
 	faChevronRight: 0xf054, // nf-fa-chevron_right
 	powerline: 0xe0b0, // nf-pl-left_hard_divider: the block separator
 	powerlineLeft: 0xe0b2, // nf-pl-right_hard_divider: a block's left cap

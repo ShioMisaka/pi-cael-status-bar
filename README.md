@@ -67,7 +67,7 @@ On narrow terminals each row drops its least important segments first — the st
 | Session tokens | `nf-md-sigma` | `tok` |
 | Tool row: read / grep / find / ls | `nf-fa-file_text` / `nf-fa-search` / `nf-fa-folder_open_o` / `nf-fa-folder_o` | — |
 | Tool row: edit / write | `nf-fa-pencil_square_o` / `nf-fa-floppy_o` | — |
-| Tool row: bash / powershell | `nf-cod-terminal_bash` / `nf-fa-chevron_right` | — |
+| Tool row: bash / powershell | `nf-cod-terminal` / `nf-fa-chevron_right` | — |
 | Background subagents | `nf-fa-users` | — |
 | Block separator | `nf-pl-left_hard_divider` | blocks are off |
 | Block cap | `nf-pl-right_hard_divider` | blocks are off |
@@ -193,8 +193,8 @@ pi's eight built-in tools — read, bash, powershell, edit, write, grep, find an
 
 ```
  ✓  read  src/config.ts:10-40                     212 lines · 30ms
- ⠸  bash  sleep 30                                            3.0s
- ✗  bash  npm run build                              exit 1 · 3.1s
+ ⠸  bash  sleep 30                                            3.0s
+ ✗  bash  npm run build                              exit 1 · 3.1s
            npm ERR! Failed at the prism@0.6.0 build script.
 ```
 

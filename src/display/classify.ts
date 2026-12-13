@@ -12,7 +12,7 @@ export type Builtin = (typeof BUILT_INS)[number];
 
 const TOOL_GLYPHS = {
 	read: NF.faFileText,
-	bash: NF.codTerminalBash,
+	bash: NF.codTerminal,
 	powershell: NF.faChevronRight,
 	edit: NF.faPencilSquareO,
 	write: NF.faFloppyO,

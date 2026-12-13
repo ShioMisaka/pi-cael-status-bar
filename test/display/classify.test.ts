@@ -12,7 +12,7 @@ test("classify: the eight tools pi ships with are built in, and nothing else is"
 test("classify: one Nerd Font glyph per tool under nerd icons, nothing under ascii", () => {
 	assert.deepEqual(
 		BUILT_INS.map((t) => toolIcon(t, "nerd")),
-		["\u{F15C}", "\u{EBCA}", "\u{F054}", "\u{F044}", "\u{F0C7}", "\u{F002}", "\u{F115}", "\u{F114}"],
+		["\u{F15C}", "\u{EA85}", "\u{F054}", "\u{F044}", "\u{F0C7}", "\u{F002}", "\u{F115}", "\u{F114}"],
 	);
 	assert.ok(BUILT_INS.every((t) => toolIcon(t, "ascii") === ""));
 });

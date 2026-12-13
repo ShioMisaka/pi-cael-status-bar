@@ -67,7 +67,7 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
 | 会话 tokens | `nf-md-sigma` | `tok` |
 | 工具行：read / grep / find / ls | `nf-fa-file_text` / `nf-fa-search` / `nf-fa-folder_open_o` / `nf-fa-folder_o` | — |
 | 工具行：edit / write | `nf-fa-pencil_square_o` / `nf-fa-floppy_o` | — |
-| 工具行：bash / powershell | `nf-cod-terminal_bash` / `nf-fa-chevron_right` | — |
+| 工具行：bash / powershell | `nf-cod-terminal` / `nf-fa-chevron_right` | — |
 | 后台 subagent | `nf-fa-users` | — |
 | 色块分隔符 | `nf-pl-left_hard_divider` | 色块关闭 |
 | 色块端帽 | `nf-pl-right_hard_divider` | 色块关闭 |
@@ -193,8 +193,8 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
 
 ```
  ✓  read  src/config.ts:10-40                     212 lines · 30ms
- ⠸  bash  sleep 30                                            3.0s
- ✗  bash  npm run build                              exit 1 · 3.1s
+ ⠸  bash  sleep 30                                            3.0s
+ ✗  bash  npm run build                              exit 1 · 3.1s
            npm ERR! Failed at the prism@0.6.0 build script.
 ```
 
