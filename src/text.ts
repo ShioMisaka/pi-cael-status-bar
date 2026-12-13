@@ -24,7 +24,7 @@ export const NF = {
 export const glyph = (cp: number): string => String.fromCodePoint(cp);
 
 /** Nerd Font glyphs and their plain-ASCII stand-ins. Empty string = no icon. */
-export const ICONS: Record<"nerd" | "ascii", Icons> = {
+export const ICONS = {
 	nerd: {
 		model: glyph(NF.octCpu),
 		ctx: glyph(NF.mdDatabase),
@@ -37,9 +37,9 @@ export const ICONS: Record<"nerd" | "ascii", Icons> = {
 		tok: glyph(NF.mdSigma),
 	},
 	ascii: { model: "", ctx: "ctx", dir: "", git: "git:", tools: "", run: "", up: "up", toolCount: "tools", tok: "tok" },
-};
+} satisfies Record<"nerd" | "ascii", Icons>;
 
-const BAR_CHARS: Record<"nerd" | "ascii", readonly [string, string]> = { nerd: ["█", "░"], ascii: ["#", "-"] };
+const BAR_CHARS = { nerd: ["█", "░"], ascii: ["#", "-"] } satisfies Record<"nerd" | "ascii", readonly [string, string]>;
 
 /** `4.2s` under 10s, then `42s`, `3m 24s`, `2h 32m`, `1d 3h`. */
 export function fmtDuration(ms: number): string {

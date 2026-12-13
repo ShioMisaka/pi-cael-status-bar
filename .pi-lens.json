@@ -7,8 +7,17 @@
 				"no-non-null-assertion",
 				"ast-grep:no-non-null-assertion",
 				"nested-ternary",
-				"ast-grep:nested-ternary"
+				"ast-grep:nested-ternary",
+				"no-conditional-empty-object-spread",
+				"ast-grep:no-conditional-empty-object-spread",
+				"long-parameter-list",
+				"ast-grep:long-parameter-list",
+				"large-class",
+				"ast-grep:large-class"
 			]
-		}
+		},
+		"no-unknown-parameters": { "ignorePaths": ["src/config.ts", "src/attention/persist.ts", "src/enhance/context.ts", "src/session.ts"] },
+		"no-runtime-typeof": { "ignorePaths": ["src/config.ts", "src/attention/persist.ts", "src/enhance/context.ts", "src/session.ts"] },
+		"no-unsafe-dictionary-unknown": { "ignorePaths": ["src/config.ts", "src/attention/persist.ts", "src/enhance/context.ts", "src/session.ts"] }
 	}
 }

@@ -12,7 +12,7 @@ import { type TpsMeterOptions, type TpsMeterRender, type TpsStatKey, type TpsVie
 // ── Row 1: identity ──────────────────────────────────────────────────────────
 
 /** The identity block's fixed background: a dark slate that anchors the row, apart from the tinted blocks after it. Light themes get the same hue lifted. */
-const MODEL_BG: Record<ThemeAppearance, Color> = { dark: parseColor("#283447"), light: parseColor("#d0d8e5") };
+const MODEL_BG = { dark: parseColor("#283447"), light: parseColor("#d0d8e5") } satisfies Record<ThemeAppearance, Color>;
 
 /** `󰆼 █░░░░░░░░░ 13.8%` → `󰆼 █░░░░ 14%` → `󰆼 14%`; icon, bar and percent share the threshold color (dim when unknown). */
 function ctxSeg(pct: number | null, cfg: Config, icon: string, piece: (tint: ThemeColor) => Piece): Seg {
@@ -70,12 +70,12 @@ function gitSeg(
 }
 
 /** The meter's stat list per `piPrism.tps.stats` setting. */
-const STATS: Record<TpsStatsSetting, readonly TpsStatKey[]> = {
+const STATS = {
 	both: ["mu", "p95"],
 	mu: ["mu"],
 	p95: ["p95"],
 	none: [],
-};
+} satisfies Record<TpsStatsSetting, readonly TpsStatKey[]>;
 
 /** The tps meter as one Seg with the spec's fallback chain: full → compact (no stats) → minimal (head + rate), each level carrying the block's bg. */
 function tpsSeg(v: TpsView | null, cfg: Config, theme: Theme, spin: number): Seg | undefined {

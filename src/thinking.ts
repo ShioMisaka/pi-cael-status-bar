@@ -46,10 +46,10 @@ export function lowestThinkingLevel(model: ReasoningCapable | undefined): Thinki
 }
 
 /** The top level's rainbow, sampled per character; deeper hues on light backgrounds. */
-const RAINBOW: Record<ThemeAppearance, readonly Color[]> = {
+const RAINBOW = {
 	dark: ["#c084fc", "#f472b6", "#fb923c", "#facc15", "#4ade80", "#22d3ee", "#60a5fa"].map(parseColor),
 	light: ["#7c3aed", "#db2777", "#ea580c", "#ca8a04", "#16a34a", "#0891b2", "#2563eb"].map(parseColor),
-};
+} satisfies Record<ThemeAppearance, readonly Color[]>;
 
 /** `text` with each character taking the nearest rainbow stop, so `(max)` reads as five distinct hues. `color` paints one character in any colour (a brush's `color`). */
 export function rainbow(text: string, theme: Theme, color: (c: Color, t: string) => string): string {

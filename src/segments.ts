@@ -66,6 +66,7 @@ export function fit(
 ): string {
 	const list = segs.filter((s) => s.w > 0);
 	const rt = right.filter((s) => s.w > 0);
+	// pi-lens-ignore: no-runtime-typeof — `Join` is a string-or-function union: the runtime type is its discriminant, not an undecoded value.
 	const between = (l: Seg[], i: number): string => (typeof sep === "function" ? sep(l[i - 1]!, l[i]!) : sep);
 	const end = (l: Seg[]): string => (tail && l.length > 0 ? tail(l.at(-1)!) : "");
 	const widthOf = (l: Seg[]): number =>

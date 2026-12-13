@@ -6,7 +6,7 @@ Rules a fresh session needs before touching this repo. Everything here is someth
 
 - `erasableSyntaxOnly` is on, so an enum is a `const` object plus a union type — `TpsStatsSetting` in `src/config.ts` is the shape to copy.
 - No runtime dependencies. The package has only peer dependencies; keep it that way.
-- `!` non-null assertions and nested ternaries are allowed (Biome and pi-lens both turn those rules off). Do not refactor them away.
+- `!` non-null assertions and nested ternaries are allowed (Biome and pi-lens both turn those rules off). So are the optional-property spread `...(x ? { x } : {})` and five-parameter signatures such as `prism()`'s injection seam; and `unknown` plus `typeof` is how `loadConfig`, the attention persistence and the session readers decode what they are handed — `.pi-lens.json` turns those pi-lens rules off (the decoding ones only for those modules), along with `large-class`, which flags every class that has a method. Do not refactor any of these away to satisfy a linter.
 - Side effects go through injection: `prism(pi, timers = SYSTEM_TIMERS, git = SYSTEM_GIT)` in `index.ts` — the real implementation is the default, tests pass fakes through `test/support/harness.ts`. A new one follows that shape.
 - Everything outside `src/tps/` imports it only through `src/tps/index.ts`; inside, it leans on the shared `theme.ts` and `text.ts` helpers.
 - Comments explain *why* — the pi quirk, the bug a line prevents, the invariant a cache keys on — in full sentences, never what the code does. `index.ts` is the model.

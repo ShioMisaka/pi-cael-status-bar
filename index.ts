@@ -103,8 +103,8 @@ function workflowKey(id: string | undefined): string | undefined {
  * capped because provider errors run to hundreds of characters and the toast must stay readable, and
  * "error" when the rejection carries no usable message at all.
  */
+// pi-lens-ignore: no-unknown-parameters — a caught rejection is decoded right here (instanceof Error), never left unparsed.
 function enhanceFailureReason(error: unknown): string {
-	// pi-lens-ignore: no-unknown-parameters — a caught rejection is decoded right here (instanceof Error), never left unparsed.
 	const message = error instanceof Error ? cleanName(error.message) : "";
 	if (message.length === 0) return "error";
 	return message.length > 120 ? `${message.slice(0, 120)}…` : message;

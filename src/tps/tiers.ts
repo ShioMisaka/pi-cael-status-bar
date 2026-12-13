@@ -27,10 +27,10 @@ export const TIERS: readonly Tier[] = [
 	{ id: "ultra", label: "Ultra", from: 2000, dark: "#a78bfa", light: "#6746d2" },
 ];
 
-const ULTRA_STOPS: Record<ThemeAppearance, readonly [string, string, string]> = {
+const ULTRA_STOPS = {
 	dark: ["#60a5fa", "#a78bfa", "#c084fc"],
 	light: ["#3156cb", "#6746d2", "#9139bf"],
-};
+} satisfies Record<ThemeAppearance, readonly [string, string, string]>;
 
 /** The tier whose range contains `tps`; non-finite input reads as the slowest tier. */
 export function tierOf(tps: number): Tier {
