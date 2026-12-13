@@ -25,7 +25,7 @@ const FAMILIES = {
 } satisfies Record<Builtin, Family>;
 
 const TOOL_GLYPHS = {
-	read: NF.faFileAlt,
+	read: NF.faFileText,
 	bash: NF.faTerminal,
 	powershell: NF.faChevronRight,
 	edit: NF.faPencilSquareO,

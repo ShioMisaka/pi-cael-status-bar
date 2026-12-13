@@ -22,7 +22,7 @@ export const NF = {
 	mdPulse: 0xf0430, // nf-md-pulse
 	mdClock: 0xf0954, // nf-md-clock
 	mdSigma: 0xf04a0, // nf-md-sigma
-	faFileAlt: 0xf15c, // nf-fa-file_text
+	faFileText: 0xf15c, // nf-fa-file_text
 	faSearch: 0xf002, // nf-fa-search
 	faFolderOpenO: 0xf115, // nf-fa-folder_open_o
 	faFolderO: 0xf114, // nf-fa-folder_o
