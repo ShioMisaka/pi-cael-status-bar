@@ -18,7 +18,7 @@ import { SYSTEM_TIMERS, type TimerHandle, type Timers } from "./src/timers.ts";
 import { newToolState } from "./src/tools.ts";
 import { fmtTps, Tps } from "./src/tps/index.ts";
 
-// pi-prism-status-bar — three-row status bar with a ten-tier tps meter and cross-platform attention alerts.
+// pi-prism-status-bar — three-row status bar with a ten-tier tps meter, cross-platform attention alerts and prompt enhancement.
 // Modules live in `src/`; the default export wires them into pi. Tests import from `src/` directly.
 
 /** Kept equal to `version` in package.json by a test. */
@@ -26,6 +26,16 @@ export const PRISM_VERSION = "0.5.0";
 
 /** Printed both by `/prism` with unknown words and by `/prism enhance` with extra ones. */
 const PRISM_USAGE = "Usage: /prism [on|off|reload|attention ...|enhance [status]]";
+
+/** Injectable side-effect boundaries for `prism()`; production callers omit this and get the `SYSTEM_*` defaults. */
+interface PrismDeps {
+	timers: Timers;
+	git: GitRunner;
+	attentionIO: AttentionIO;
+	enhanceIO: EnhanceIO;
+}
+
+export type { PrismDeps };
 
 // ── Extension entry ──────────────────────────────────────────────────────────
 
@@ -36,13 +46,11 @@ function notifyWarnings(c: ExtensionContext, warnings: readonly string[]): void 
 	c.ui.notify(`piPrism: ${shown}${warnings.length > 3 ? ` · (+${warnings.length - 3} more)` : ""}`, "warning");
 }
 
-export default function prism(
-	pi: ExtensionAPI,
-	timers: Timers = SYSTEM_TIMERS,
-	git: GitRunner = SYSTEM_GIT,
-	attentionIO: AttentionIO = SYSTEM_ATTENTION_IO,
-	enhanceIO: EnhanceIO = SYSTEM_ENHANCE_IO,
-): void {
+export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): void {
+	const timers = deps.timers ?? SYSTEM_TIMERS;
+	const git = deps.git ?? SYSTEM_GIT;
+	const attentionIO = deps.attentionIO ?? SYSTEM_ATTENTION_IO;
+	const enhanceIO = deps.enhanceIO ?? SYSTEM_ENHANCE_IO;
 	let cfg: Config = DEFAULTS;
 	const run = newRun();
 	const tools = newToolState();

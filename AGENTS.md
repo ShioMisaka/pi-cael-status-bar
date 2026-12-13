@@ -6,9 +6,9 @@ Rules a fresh session needs before touching this repo. Everything here is someth
 
 - `erasableSyntaxOnly` is on, so an enum is a `const` object plus a union type — `TpsStatsSetting` in `src/config.ts` is the shape to copy.
 - No runtime dependencies. The package has only peer dependencies; keep it that way.
-- `!` non-null assertions and nested ternaries are allowed (Biome and pi-lens both turn those rules off). So are the optional-property spread `...(x ? { x } : {})` and five-parameter signatures such as `prism()`'s injection seam; and `unknown` plus `typeof` is how `loadConfig`, the attention persistence and the session readers decode what they are handed — `.pi-lens.json` turns those pi-lens rules off (the decoding ones only for those modules), along with `large-class`, which flags every class that has a method. Do not refactor any of these away to satisfy a linter.
-- Side effects go through injection: `prism(pi, timers = SYSTEM_TIMERS, git = SYSTEM_GIT)` in `index.ts` — the real implementation is the default, tests pass fakes through `test/support/harness.ts`. A new one follows that shape.
-- Everything outside `src/tps/` imports it only through `src/tps/index.ts`; inside, it leans on the shared `theme.ts` and `text.ts` helpers.
+- `!` non-null assertions and nested ternaries are allowed (Biome and pi-lens both turn those rules off). So are the optional-property spread `...(x ? { x } : {})` and five-parameter signatures such as `fit()` and `row1()`; and `unknown` plus `typeof` is how `loadConfig`, the attention persistence and the session readers decode what they are handed — `.pi-lens.json` turns those pi-lens rules off (the decoding ones only for those modules), along with `large-class`, which flags every class that has a method. Do not refactor any of these away to satisfy a linter.
+- Side effects go through injection: `prism(pi, deps = {})` in `index.ts` accepts `Partial<PrismDeps>` (`timers`, `git`, `attentionIO`, `enhanceIO`, each defaulting to its `SYSTEM_*` implementation), and tests pass fakes through `test/support/harness.ts`. A new boundary follows that shape.
+- Each subsystem (`src/tps/`, `src/attention/`, `src/enhance/`) exposes one facade (`index.ts`) and keeps its boundary rules enforced by `test/<subsystem>/boundaries.test.ts`; nothing outside a subsystem imports its internal files directly.
 - Comments explain *why* — the pi quirk, the bug a line prevents, the invariant a cache keys on — in full sentences, never what the code does. `index.ts` is the model.
 
 ## Tests
@@ -22,7 +22,7 @@ Rules a fresh session needs before touching this repo. Everything here is someth
 - **A new setting**: `RANGES`, `DEFAULTS` and `loadConfig` in `src/config.ts` → the Configure table in `README.md` → the same table in `README_zh.md` → a line under `[Unreleased]` in `CHANGELOG.md` → `test/config.test.ts`. Only the first is compiler-checked.
 - **Any `README.md` change**: make it in `README_zh.md` too. Nothing tests that the two agree.
 - **A new file that must ship**: add it to `files` in `package.json`. `.ts` files under `src/` are enumerated by `test/pack.test.ts`; anything else is not.
-- **New session state in `index.ts`**: decide whether it survives `/prism reload` (the tps history and a measurement in flight do); if it should not, `reset()` is where it goes.
+- **New session state in `index.ts` or feature controllers**: `reset()` runs on `session_start`; `/prism reload` keeps running state (such as tps history, active subagents, and measurements in flight) unless explicitly cancelled or synced on the reload path (e.g. `enhance.cancel(true)`, `attention.syncConfig()`).
 - **Anything a user can see**: a line under `[Unreleased]` in `CHANGELOG.md`.
 
 ## Commits, branches, releases

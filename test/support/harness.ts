@@ -19,11 +19,7 @@ export interface EnhanceCall {
 }
 
 /** Drives the entry the way pi does: registered handlers fire by name against a fake context, timers are manual, git is scripted. */
-export function harness(
-	settings: () => unknown = () => ({}),
-	options: { branch?: string | null } = {},
-	enhanceIO?: EnhanceIO,
-) {
+export function harness(settings: () => unknown = () => ({}), options: { branch?: string | null } = {}) {
 	const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
 	const bus = new Map<string, ((data: unknown) => void)[]>();
 	const commands = new Map<string, { handler: (args: string, ctx: unknown) => Promise<void> }>();
@@ -110,8 +106,7 @@ export function harness(
 	};
 	const customCalls: { options: unknown; component: unknown }[] = [];
 	// The enhancement flow's fake I/O: every stream call is recorded and the reply is scripted, so a test
-	// can hold a request in flight, resolve it late, or never at all. A custom `enhanceIO` argument bypasses
-	// this fake (and its recorded calls) entirely, for tests that need a different boundary.
+	// can hold a request in flight, resolve it late, or never at all.
 	const enhanceCalls: EnhanceCall[] = [];
 	let scriptedReply: (call: EnhanceCall) => EnhanceReply | Promise<EnhanceReply> = () => ({
 		stopReason: "stop",
@@ -237,10 +232,7 @@ export function harness(
 			getSettings: () => settings(),
 			getSessionName: () => sessionName,
 		} as unknown as ExtensionAPI,
-		timers,
-		git,
-		attentionIO,
-		enhanceIO ?? fakeEnhanceIO,
+		{ timers, git, attentionIO, enhanceIO: fakeEnhanceIO },
 	);
 	const fire = (name: string, event: unknown = {}): void => {
 		handlers.get(name)?.(event, ctx);

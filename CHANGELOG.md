@@ -13,7 +13,9 @@
 - An enhancement is no longer refused with `Prompt not applied (draft changed)` when only the branch tip moved mid-request (the agent settling, a compaction, `/tree` navigation): only a changed draft or session drops the write-back now.
 - The 60 s enhancement timeout settles the request itself — aborting it, clearing the progress line and reporting `Prompt enhancement timed out` even when the provider's reply never arrives after the abort — instead of leaving a frozen line.
 - A rejected model call names its message (`Prompt enhancement failed (<message>)`, cleaned and capped) instead of a bare `(error)`; a message-less rejection keeps the fallback.
-- A whitespace-only `piPrism.enhance.model` counts as unset: the current session model, without the not-found warning.
+- A whitespace-only `piPrism.enhance.model` is normalized at config load so model resolution, `/prism enhance status` and the `/prism` card all treat it as unset (`current`), without the not-found warning.
+- Persisted `/prism attention` changes now survive `/new` and `/resume` (`session_start`) within the same pi process while still honoring project `.pi/settings.json` overrides.
+- `EnhanceEditor` is no longer reconstructed on `/prism on`, `/prism off`, `/prism reload` or repeated `session_start` (preserving undo history and cursor position), is released back to pi when `piPrism.enhance.enabled` is turned off, and dynamically falls back to the below-editor rule when another extension replaces the editor after session start.
 
 ## [0.5.0] - 2026-12-12
 
