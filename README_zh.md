@@ -192,10 +192,10 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
 `display.tools` 为 `"compact"` 时，pi 的八个内置工具——read、bash、powershell、edit、write、grep、find 和 ls——每个在对话里只占一行。其余一切保持 pi 原样，包括 shell：自带显示的工具（pi-subagents 的 agent 卡片、问卷、to-do 列表、带渲染器的 MCP 工具）和没有自带显示的工具都保留 pi 的渲染。
 
 ```
-✓  read    src/config.ts:10-40                    212 lines · 30ms
-⠸  bash    sleep 30                                       3s
-✗  bash    npm run build                   exit 1 · 3.1s
-            npm ERR! Failed at the prism@0.6.0 build script.
+ ✓  read  src/config.ts:10-40                     212 lines · 0.1s
+ ⠸  bash  sleep 30                                            3.0s
+ ✗  bash  npm run build                              exit 1 · 3.1s
+           npm ERR! Failed at the prism@0.6.0 build script.
 ```
 
 行首的标记在调用流式或运行期间是 tps 仪表同款的盲文动画帧，成功后是 `✓`，失败后是 `✗`。工具名按工具的类别着色——读取类蓝色、写入类暖橙色、命令类用主题的终端色——`"icons": "nerd"` 下还带 Nerd Font 图标；`ascii` 下仅靠颜色区分。路径相对工作目录显示，终端支持时带链接。行尾是工具做了什么：读取或写入的行数、编辑的 `+N −M`、匹配数、结果数或条目数、命令的输出行数，失败时还有退出码和说明出错的第一行；pi 截断过的结果会显示 `⚠ truncated`。窄终端下先丢耗时，再丢指标，最后裁剪参数——该行永不折行。

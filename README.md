@@ -129,8 +129,8 @@ Settings live under `piPrism` in `~/.pi/agent/settings.json` (or a project `.pi/
 | `tps.enabled` | `true` | boolean | disables measurement and the tps segment |
 | `tps.sparkline` | 12 | 0–24 | sparkline bars (`0` = none) |
 | `tps.stats` | `"both"` | `"both"` \| `"mu"` \| `"p95"` \| `"none"` | which of μ / p95 follow the number |
-| `display.tools` | `"compact"` | `"compact"` \| `"off"` | pi's built-in tools as one-line rows in the transcript; `off` restores pi's own rendering (independent of `piPrism.enabled`) |
-| `display.thinking` | `true` | boolean | the editor frame's working status reads `Thinking… Ns` while the model streams thinking (independent of `piPrism.enabled`) |
+| `display.tools` | `"compact"` | `"compact"` \| `"off"` | pi's built-in tools as one-line rows in the transcript; `off` restores pi's own rendering (independent of `enabled`) |
+| `display.thinking` | `true` | boolean | the editor frame's working status reads `Thinking… Ns` while the model streams thinking (independent of `enabled`) |
 | `attention.enabled` | `true` | boolean | master switch for sounds and tab-title dots (independent of `enabled`) |
 | `attention.sound` | `true` | boolean | play synthesized completion, error and question sounds |
 | `attention.volume` | 100 | 0–100 | sound volume percentage (`0` = muted) |
@@ -192,10 +192,10 @@ To draw that status inside the editor's frame, the extension replaces pi's edito
 pi's eight built-in tools — read, bash, powershell, edit, write, grep, find and ls — each take one line in the transcript while `display.tools` is `"compact"`. Everything else is left exactly as pi draws it, shell included: a tool that brings its own display (pi-subagents' agent cards, questionnaires, to-do lists, MCP tools with a renderer) and a tool without one both keep pi's rendering.
 
 ```
-✓  read    src/config.ts:10-40                    212 lines · 30ms
-⠸  bash    sleep 30                                       3s
-✗  bash    npm run build                   exit 1 · 3.1s
-            npm ERR! Failed at the prism@0.6.0 build script.
+ ✓  read  src/config.ts:10-40                     212 lines · 0.1s
+ ⠸  bash  sleep 30                                            3.0s
+ ✗  bash  npm run build                              exit 1 · 3.1s
+           npm ERR! Failed at the prism@0.6.0 build script.
 ```
 
 The mark is the tps meter's own braille frame while the call streams or runs, `✓` once it succeeds and `✗` once it fails. The name is coloured by what the tool does — reads blue, writes a warm orange, commands the theme's terminal colour — and carries a Nerd Font icon under `"icons": "nerd"`; under `ascii` the colour alone tells them apart. Paths are shown relative to the working directory and linked when the terminal supports it. At the right edge is what the tool did: lines read or written, `+N −M` for an edit, matches, results or entries, a command's output lines and, when it failed, its exit code with the first line that says what went wrong; a result pi truncated says `⚠ truncated`. On a narrow terminal the duration goes first, then the metrics, then the arguments are cut — the row never wraps.
