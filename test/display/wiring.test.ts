@@ -98,3 +98,66 @@ test("wiring: concurrent built-in tools share one animation tick, which the last
 	// The tick is gone; the run's own slow timer stays, because no agent_end has fired.
 	assert.deepEqual(intervals(h), [GIT_POLL_MS, 1000]);
 });
+
+const delta = (h: ReturnType<typeof harness>, type: string): void =>
+	h.fire("message_update", { message: { role: "assistant" }, assistantMessageEvent: { type, delta: "x" } });
+const endMessage = (h: ReturnType<typeof harness>): void =>
+	h.fire("message_end", { message: { role: "assistant", usage: { output: 1 } } });
+
+test("wiring: streaming thinking turns pi's working status into Thinking… Ns, refreshed per delta, and restores it when visible output begins", (t) => {
+	t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+	const h = harness();
+	h.fire("session_start");
+	h.fire("agent_start");
+	delta(h, "thinking_delta");
+	t.mock.timers.tick(2500);
+	delta(h, "thinking_delta");
+	assert.deepEqual(h.workingMessages, ["Thinking… 0.0s", "Thinking… 2.5s"]);
+	delta(h, "text_delta");
+	delta(h, "thinking_delta"); // thinking again: the clock restarts
+	assert.deepEqual(h.workingMessages.slice(-2), [undefined, "Thinking… 0.0s"]);
+	endMessage(h);
+	assert.equal(h.workingMessages.at(-1), undefined);
+	assert.equal(h.workingMessages.length, 5, "nothing new is said when pi's own message is already back");
+	delta(h, "thinking_delta");
+	h.fire("agent_end", { messages: [{ role: "assistant", stopReason: "aborted" }] }); // Esc mid-thought
+	assert.deepEqual(h.workingMessages.slice(-2), ["Thinking… 0.0s", undefined]);
+});
+
+test("wiring: Thinking… needs display.thinking and a tui session, and does not need tps measurement", () => {
+	const off = harness(() => ({ piPrism: { display: { thinking: false } } }));
+	off.fire("session_start");
+	off.fire("agent_start");
+	delta(off, "thinking_delta");
+	assert.deepEqual(off.workingMessages, []);
+	const noTps = harness(() => ({ piPrism: { tps: { enabled: false } } }));
+	noTps.fire("session_start");
+	noTps.fire("agent_start");
+	delta(noTps, "thinking_delta");
+	assert.deepEqual(noTps.workingMessages, ["Thinking… 0.0s"]);
+	const print = harness();
+	print.ctx.mode = "print";
+	print.fire("session_start");
+	print.fire("agent_start");
+	delta(print, "thinking_delta");
+	assert.deepEqual(print.workingMessages, []);
+});
+
+test("wiring: /prism reload that turns thinking off, and session_start, both restore pi's working message", async () => {
+	let settings: unknown = {};
+	const h = harness(() => settings);
+	h.fire("session_start");
+	h.fire("agent_start");
+	delta(h, "thinking_delta");
+	settings = { piPrism: { display: { thinking: false } } };
+	await h.prism()("reload", h.ctx);
+	assert.equal(h.workingMessages.at(-1), undefined);
+	delta(h, "thinking_delta");
+	assert.equal(h.workingMessages.length, 2, "off: pi's status is left alone");
+	const i = harness();
+	i.fire("session_start");
+	i.fire("agent_start");
+	delta(i, "thinking_delta");
+	i.fire("session_start");
+	assert.equal(i.workingMessages.at(-1), undefined);
+});

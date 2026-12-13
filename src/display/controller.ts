@@ -3,6 +3,7 @@
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { Config, DisplayConfig } from "../config.ts";
+import { fmtDuration } from "../text.ts";
 import type { TimerHandle, Timers } from "../timers.ts";
 import { isBuiltin } from "./classify.ts";
 import { builtinRenderers } from "./renderer.ts";
@@ -22,6 +23,12 @@ interface DisplayController {
 	reset(): void;
 	onToolStart(toolCallId: string, toolName: string): void;
 	onToolEnd(toolCallId: string): void;
+	/** Shows `Thinking… Ns` in pi's working status; the seconds move with the deltas themselves, so no timer of ours runs. */
+	onThinkingDelta(): void;
+	/** Hands pi's working status back the moment visible output streams, because thinking is over. */
+	onVisibleDelta(): void;
+	/** Same restore for a message that ends without visible output (a bare thought, an Esc, an error). */
+	onAssistantMessageEnd(): void;
 	/** Clears every tracked row and stops the tick, whatever is in flight (agent_end / session_shutdown). */
 	clearTools(): void;
 }
@@ -51,6 +58,20 @@ export function createDisplay(deps: DisplayControllerDeps): DisplayController {
 		stopTick();
 	};
 
+	// The clock behind `Thinking… Ns`, started by the first thinking delta and cleared by the first thing that ends
+	// the thinking; `messageSet` remembers the status line is ours, so we only ever take it back once.
+	let thinkingSince: number | undefined;
+	let messageSet = false;
+
+	// No argument means pi shows its own `Working` again; without the guard a plain message end would clear a
+	// status pi itself has already replaced.
+	const endThinking = (): void => {
+		thinkingSince = undefined;
+		if (!messageSet) return;
+		messageSet = false;
+		getCtx()?.ui.setWorkingMessage();
+	};
+
 	// pi redraws its own running bash line with a 200 ms timer and offers no `requestRender` on `ctx.ui`, so the
 	// row's render-context `invalidate` is the only way to move the spinner and the elapsed time while it runs.
 	const startTick = (): void => {
@@ -75,9 +96,27 @@ export function createDisplay(deps: DisplayControllerDeps): DisplayController {
 			// `/prism reload` re-reads the settings: with the rows off the tick goes, in flight or not. The resolver
 			// itself needs no sync — it reads the setting at resolve time, so the next resolve simply hands back `next()`.
 			if (!live()) clearTools();
+			// A reload that turns the thinking status off must not leave our message sitting in pi's frame.
+			if (!getConfig().thinking) endThinking();
 		},
 		reset() {
 			clearTools();
+			// A new session starts with pi's own status, never a `Thinking…` carried over from the old one.
+			endThinking();
+		},
+		onThinkingDelta() {
+			// A second Prism instance inside a subagent's print-mode session must never touch what the user sees.
+			if (getCtx()?.mode !== "tui" || !getConfig().thinking) return;
+			// No timer drives the seconds: each delta re-reads the clock, so a slow stream simply moves slower.
+			thinkingSince ??= Date.now();
+			getCtx()?.ui.setWorkingMessage(`Thinking… ${fmtDuration(Date.now() - thinkingSince)}`);
+			messageSet = true;
+		},
+		onVisibleDelta() {
+			endThinking();
+		},
+		onAssistantMessageEnd() {
+			endThinking();
 		},
 		onToolStart(toolCallId, toolName) {
 			if (!live() || !isBuiltin(toolName)) return;

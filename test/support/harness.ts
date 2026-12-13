@@ -29,6 +29,8 @@ export function harness(settings: () => unknown = () => ({}), options: { branch?
 	const renders = { n: 0 };
 	const toasts: [string, string][] = [];
 	const titles: string[] = [];
+	// Every `ctx.ui.setWorkingMessage` call's argument, `undefined` when called with none: pi's own status came back.
+	const workingMessages: (string | undefined)[] = [];
 	const sounds: { kind: SoundKind; volume: number }[] = [];
 	const persisted: AttentionPatch[] = [];
 	let globalAttention: AttentionPatch | undefined;
@@ -174,6 +176,9 @@ export function harness(settings: () => unknown = () => ({}), options: { branch?
 			setTitle: (title: string) => {
 				titles.push(title);
 			},
+			setWorkingMessage: (message?: string) => {
+				workingMessages.push(message);
+			},
 			notify: (message: string, level: string) => {
 				toasts.push([message, level]);
 			},
@@ -254,6 +259,7 @@ export function harness(settings: () => unknown = () => ({}), options: { branch?
 		renderers,
 		toasts,
 		titles,
+		workingMessages,
 		sounds,
 		persisted,
 		customCalls,

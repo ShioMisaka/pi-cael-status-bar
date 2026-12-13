@@ -266,6 +266,8 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 		// A run that ended has no running tools whatever the event order; a ◐ must never grow during idle.
 		tools.running.clear();
 		display.clearTools();
+		// pi drops its working indicator here, so a `Thinking…` left over from an Esc mid-thought would linger into the next run.
+		display.onAssistantMessageEnd();
 		tps.abort();
 		stopAll();
 		refreshGit();
@@ -307,13 +309,19 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 		repaint();
 	});
 	pi.on("message_update", (event) => {
-		if (event.message.role !== "assistant" || !cfg.tps.enabled) return;
+		if (event.message.role !== "assistant") return;
 		const e = event.assistantMessageEvent;
+		// The thinking status must work with the meter off, so the display routes before the tps short-circuit below.
+		if (e.type === "thinking_delta") display.onThinkingDelta();
+		else if (e.type === "text_delta" || e.type === "toolcall_delta") display.onVisibleDelta();
+		if (!cfg.tps.enabled) return;
 		if (e.type === "text_delta" || e.type === "thinking_delta" || e.type === "toolcall_delta")
 			tps.delta(e.delta.length, Date.now());
 	});
 	pi.on("message_end", (event) => {
 		if (event.message.role !== "assistant") return;
+		// A message that ends without visible output (a bare thought, an Esc, an error) would leave our status stale.
+		display.onAssistantMessageEnd();
 		attention.onMessageEnd(event.message.role, event.message.stopReason);
 		// A message cut short (Esc) or failed is not a speed sample: its tokens are a chars/4 guess, not the provider's count.
 		if (event.message.stopReason === "aborted" || event.message.stopReason === "error") tps.abort();
