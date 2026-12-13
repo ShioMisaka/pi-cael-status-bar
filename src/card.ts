@@ -45,6 +45,8 @@ export class PrismCard implements Component, Focusable {
 		};
 		const label = (name: string, rest: string) => frame(` ${th.fg("muted", name.padEnd(8))}${rest}`);
 		const onOff = (b: boolean) => th.fg(b ? "success" : "error", b ? "on" : "off");
+		// "compact" is an active mode rather than a disabled state, so only the off value paints like every other row's off.
+		const toolsMode = (mode: "compact" | "off") => (mode === "off" ? th.fg("error", mode) : mode);
 		const lines = [
 			th.fg("borderMuted", `╭${"─".repeat(inner)}╮`),
 			frame(` ${th.fg("accent", th.bold("prism"))}`),
@@ -86,7 +88,7 @@ export class PrismCard implements Component, Focusable {
 						}`
 					: onOff(false),
 			),
-			label("display", `tools ${this.cfg.display.tools} · thinking ${onOff(this.cfg.display.thinking)}`),
+			label("display", `tools ${toolsMode(this.cfg.display.tools)} · thinking ${onOff(this.cfg.display.thinking)}`),
 			frame(""),
 			frame(` ${th.fg("muted", "Speed tiers")}`),
 		];

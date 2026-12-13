@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { type Component, visibleWidth } from "@earendil-works/pi-tui";
 import { PrismCard } from "../src/card.ts";
 import { DEFAULTS, loadConfig } from "../src/config.ts";
-import { plain, T } from "./support/theme.ts";
+import { paint, plain, T } from "./support/theme.ts";
 
 test("PrismCard: fixed-width framed card with config summary, ten tier rows, stats line; any key closes", () => {
 	let closed = false;
@@ -82,9 +82,10 @@ test("PrismCard: enhance row reflects off, a configured model and context off", 
 
 test("PrismCard: display row reflects off settings", () => {
 	const cfg = loadConfig({ display: { tools: "off", thinking: false } }).cfg;
-	assert.ok(
-		plain(new PrismCard(cfg, T, "no samples yet", () => {}).render(80)[10]!).includes("tools off · thinking off"),
-	);
+	const lines = new PrismCard(cfg, T, "no samples yet", () => {}).render(80);
+	assert.ok(plain(lines[10]!).includes("tools off · thinking off"));
+	// The `tools ` prefix pins the position, distinct from the thinking `off` the same row also paints in the error colour.
+	assert.ok(lines[10]!.includes(`tools ${paint("error", "off")}`));
 });
 
 test("PrismCard: a value longer than the frame is truncated with an ellipsis instead of breaking the border", () => {
