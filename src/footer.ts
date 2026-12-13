@@ -36,7 +36,7 @@ export interface FooterInput {
 	/** What pi-subagents has reported live for this session; only the part the session's entries do not carry yet reaches Σ. */
 	agentTokens: number;
 	/** Background subagents and workflows as attention tracks them; row 2 lists them after the tool groups. */
-	agents?: AgentCounts;
+	agents: AgentCounts;
 	/** Lazy session stats reader (cached at the entry); called inside the try block so a host read error degrades cleanly. */
 	sess: () => SessStats | null;
 }
@@ -72,7 +72,7 @@ export function footerLines(width: number, d: FooterInput, now: number): string[
 		return renderRows(
 			[
 				identity,
-				below(row2(d.tools, d.cfg, d.host.theme, now, d.agents ?? { agents: 0, workflows: 0 })),
+				below(row2(d.tools, d.cfg, d.host.theme, now, d.agents)),
 				below(row3({ run: d.run, cacheHit: sessNow?.cacheHit ?? null, sess }, d.cfg, d.host.theme, now)),
 			],
 			width,

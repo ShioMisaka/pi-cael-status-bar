@@ -9,9 +9,9 @@ import { toolFixture } from "../support/fixtures.ts";
 import { plain, T } from "../support/theme.ts";
 
 test("row2: wraps toolSeg; empty when no tools", () => {
-	assert.deepEqual(row2(newToolState(), DEFAULTS, T, 0), []);
+	assert.deepEqual(row2(newToolState(), DEFAULTS, T, 0, { agents: 0, workflows: 0 }), []);
 	assert.equal(
-		plain(fit(row2(toolFixture(), DEFAULTS, T, 0), 999, " · ")),
+		plain(fit(row2(toolFixture(), DEFAULTS, T, 0, { agents: 0, workflows: 0 }), 999, " · ")),
 		"󱁤  ✓ bash ×2 · ✓ web-search-prime_web_search_prime ×1 · ✗ bash ×1",
 	);
 });

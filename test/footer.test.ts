@@ -27,6 +27,7 @@ const input = (sess: () => null, agentTokens: number): FooterInput => ({
 	git: { for: () => null } as unknown as GitReader,
 	spin: 0,
 	agentTokens,
+	agents: { agents: 0, workflows: 0 },
 	sess,
 });
 

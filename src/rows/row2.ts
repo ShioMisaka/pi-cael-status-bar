@@ -13,13 +13,7 @@ export interface AgentCounts {
 }
 
 /** Tools: a single segment that folds to `N tools` and then hides; the running background counts follow it. */
-export function row2(
-	t: ToolState,
-	cfg: Config,
-	theme: Theme,
-	now: number,
-	counts: AgentCounts = { agents: 0, workflows: 0 },
-): Seg[] {
+export function row2(t: ToolState, cfg: Config, theme: Theme, now: number, counts: AgentCounts): Seg[] {
 	const icons = ICONS[cfg.icons];
 	const s = toolSeg(t, cfg.tools.maxGroups, icons, theme, now);
 	const out: Seg[] = s ? [s] : [];
