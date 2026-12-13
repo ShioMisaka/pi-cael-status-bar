@@ -192,7 +192,7 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
 `display.tools` 为 `"compact"` 时，pi 的八个内置工具——read、bash、powershell、edit、write、grep、find 和 ls——每个在对话里只占一行。其余一切保持 pi 原样，包括 shell：自带显示的工具（pi-subagents 的 agent 卡片、问卷、to-do 列表、带渲染器的 MCP 工具）和没有自带显示的工具都保留 pi 的渲染。
 
 ```
- ✓  read  src/config.ts:10-40                     212 lines · 0.1s
+ ✓  read  src/config.ts:10-40                     212 lines · 30ms
  ⠸  bash  sleep 30                                            3.0s
  ✗  bash  npm run build                              exit 1 · 3.1s
            npm ERR! Failed at the prism@0.6.0 build script.

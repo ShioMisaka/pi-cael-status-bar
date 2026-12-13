@@ -192,7 +192,7 @@ To draw that status inside the editor's frame, the extension replaces pi's edito
 pi's eight built-in tools — read, bash, powershell, edit, write, grep, find and ls — each take one line in the transcript while `display.tools` is `"compact"`. Everything else is left exactly as pi draws it, shell included: a tool that brings its own display (pi-subagents' agent cards, questionnaires, to-do lists, MCP tools with a renderer) and a tool without one both keep pi's rendering.
 
 ```
- ✓  read  src/config.ts:10-40                     212 lines · 0.1s
+ ✓  read  src/config.ts:10-40                     212 lines · 30ms
  ⠸  bash  sleep 30                                            3.0s
  ✗  bash  npm run build                              exit 1 · 3.1s
            npm ERR! Failed at the prism@0.6.0 build script.
