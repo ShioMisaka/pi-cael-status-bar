@@ -1,6 +1,6 @@
 {
   "name": "pi-prism-status-bar",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Three-row status bar for pi with a ten-tier tokens-per-second meter",
   "type": "module",
   "license": "MIT",

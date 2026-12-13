@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-13
+
 ### Added
 
 - Prompt enhancement (`src/enhance/`): `Alt+E` rewrites the editor draft in place — the request's status laid into the editor's top border like pi's own working status (in the bottom border while the agent is working) — pi's editor is replaced by a thin `CustomEditor` subclass while enhancement is on, and under another extension's editor the status is a rule under the editor instead — cancel with a second `Alt+E`, and a guarded write-back that never overwrites a draft (or session) that changed while the request ran; pi's undo restores the original draft.
