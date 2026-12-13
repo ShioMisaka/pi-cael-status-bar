@@ -25,6 +25,15 @@ export interface EnhanceConfig {
 	promptFile: string;
 }
 
+interface DisplayConfig {
+	/** `compact`: pi's built-in tools render as one line each. `off`: pi's own rendering. */
+	tools: "compact" | "off";
+	/** Whether the editor frame's working status reads `Thinking… Ns` while the model streams thinking. */
+	thinking: boolean;
+}
+
+export type { DisplayConfig };
+
 export interface Config {
 	enabled: boolean;
 	icons: "nerd" | "ascii";
@@ -36,6 +45,7 @@ export interface Config {
 	tps: { enabled: boolean; sparkline: number; stats: TpsStatsSetting };
 	attention: AttentionConfig;
 	enhance: EnhanceConfig;
+	display: DisplayConfig;
 }
 
 export const DEFAULTS: Config = {
@@ -55,6 +65,7 @@ export const DEFAULTS: Config = {
 		systemPrompt: "",
 		promptFile: "",
 	},
+	display: { tools: "compact", thinking: true },
 };
 
 const RANGES = {
@@ -133,6 +144,7 @@ export function loadConfig(raw: unknown): { cfg: Config; warnings: Warnings } {
 	const attention = obj(r.attention, "piPrism.attention", warnings);
 	const enhance = obj(r.enhance, "piPrism.enhance", warnings);
 	const enhanceCtx = obj(enhance.context, "piPrism.enhance.context", warnings);
+	const display = obj(r.display, "piPrism.display", warnings);
 	const context = {
 		warn: num(contextRaw.warn, "context.warn", DEFAULTS.context.warn, warnings),
 		danger: num(contextRaw.danger, "context.danger", DEFAULTS.context.danger, warnings),
@@ -204,6 +216,10 @@ export function loadConfig(raw: unknown): { cfg: Config; warnings: Warnings } {
 				},
 				systemPrompt: str(enhance.systemPrompt, "piPrism.enhance.systemPrompt", warnings),
 				promptFile: str(enhance.promptFile, "piPrism.enhance.promptFile", warnings),
+			},
+			display: {
+				tools: oneOf(display.tools, "piPrism.display.tools", ["compact", "off"], DEFAULTS.display.tools, warnings),
+				thinking: bool(display.thinking, "piPrism.display.thinking", DEFAULTS.display.thinking, warnings),
 			},
 		},
 		warnings,

@@ -20,6 +20,7 @@ test("loadConfig: undefined → defaults, no warnings", () => {
 		systemPrompt: "",
 		promptFile: "",
 	});
+	assert.deepEqual(r.cfg.display, { tools: "compact", thinking: true });
 	assert.deepEqual(r.warnings, []);
 });
 
@@ -34,6 +35,7 @@ test("loadConfig: valid values pass through and missing keys keep defaults", () 
 		tps: { sparkline: 0, stats: "p95" },
 		attention: { sound: false, volume: 40 },
 		enhance: { model: "zai/glm-5.3-air", thinking: "low", context: { turns: 5 } },
+		display: { tools: "off", thinking: false },
 	});
 	assert.deepEqual(r.cfg, {
 		enabled: false,
@@ -52,6 +54,7 @@ test("loadConfig: valid values pass through and missing keys keep defaults", () 
 			systemPrompt: "",
 			promptFile: "",
 		},
+		display: { tools: "off", thinking: false },
 	});
 	assert.deepEqual(r.warnings, []);
 });
@@ -65,6 +68,7 @@ test("loadConfig: wrong types and out-of-range values fall back with one warning
 		tps: { sparkline: 25, stats: "nope" },
 		attention: { enabled: 1, volume: 101, title: "yes" },
 		enhance: { model: 42, thinking: "ultra", context: { turns: 0 } },
+		display: { tools: "all", thinking: 1 },
 		bogus: 1,
 	});
 	assert.equal(r.cfg.enabled, true);
@@ -75,14 +79,27 @@ test("loadConfig: wrong types and out-of-range values fall back with one warning
 	assert.deepEqual(r.cfg.tps, { enabled: true, sparkline: 12, stats: "both" });
 	assert.deepEqual(r.cfg.attention, { enabled: true, sound: true, volume: 100, title: true });
 	assert.deepEqual(r.cfg.enhance, DEFAULTS.enhance);
-	assert.equal(r.warnings.length, 13);
+	assert.deepEqual(r.cfg.display, { tools: "compact", thinking: true });
+	assert.equal(r.warnings.length, 15);
 	assert.ok(r.warnings.some((w) => w.includes("piPrism.icons")));
 	assert.ok(r.warnings.some((w) => w.includes("piPrism.cache")));
 	assert.ok(r.warnings.some((w) => w.includes("piPrism.attention.volume")));
 	assert.ok(r.warnings.some((w) => w.includes("piPrism.enhance.thinking")));
 	assert.ok(r.warnings.some((w) => w.includes("piPrism.enhance.model")));
+	assert.ok(r.warnings.some((w) => w.includes("piPrism.display.tools")));
 	assert.ok(r.warnings.every((w) => w.startsWith("piPrism.")));
 	assert.ok(r.warnings.every((w) => !w.includes("bogus")));
+});
+
+test("loadConfig: display.tools is compact or off, display.thinking is a boolean; a non-object namespace is ignored", () => {
+	const r = loadConfig({ display: { tools: "all", thinking: 1 } });
+	assert.deepEqual(r.warnings, [
+		'piPrism.display.tools: expected "compact" or "off", got "all"; using "compact"',
+		"piPrism.display.thinking: expected a boolean, got 1; using true",
+	]);
+	assert.deepEqual(loadConfig({ display: "nope" }).warnings, [
+		'piPrism.display: expected an object, got "nope"; ignored',
+	]);
 });
 
 test("loadConfig: every setting is validated — an invalid value on any path warns and falls back", () => {

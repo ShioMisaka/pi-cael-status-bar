@@ -86,6 +86,7 @@ export class PrismCard implements Component, Focusable {
 						}`
 					: onOff(false),
 			),
+			label("display", `tools ${this.cfg.display.tools} · thinking ${onOff(this.cfg.display.thinking)}`),
 			frame(""),
 			frame(` ${th.fg("muted", "Speed tiers")}`),
 		];

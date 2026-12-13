@@ -449,7 +449,7 @@ test("wiring: bare /prism opens the info card as an overlay, with the speed line
 	assert.deepEqual(h.customCalls[0]!.options, { overlay: true });
 	const card = h.customCalls[0]!.component;
 	assert.ok(card instanceof PrismCard, "the factory yields the card");
-	assert.ok(card.render(80).map(plain)[22]!.startsWith("│ now     no samples yet"));
+	assert.ok(card.render(80).map(plain)[23]!.startsWith("│ now     no samples yet"));
 	// One sample (400 chars ≈ 100 tokens in 1 s) before the card opens: the line quotes it.
 	h.fire("agent_start");
 	stream(h, t);
@@ -457,7 +457,7 @@ test("wiring: bare /prism opens the info card as an overlay, with the speed line
 	endMessage(h, 100);
 	await h.prism()("", h.ctx);
 	const second = h.customCalls[1]!.component as PrismCard;
-	assert.ok(second.render(80).map(plain)[22]!.startsWith("│ now     last 100 · μ 100 · p95 100"));
+	assert.ok(second.render(80).map(plain)[23]!.startsWith("│ now     last 100 · μ 100 · p95 100"));
 });
 
 test("wiring: a footer tick that arrives late marks a stall, and the message whose first delta lands after it is not sampled", (t: TestContext) => {
