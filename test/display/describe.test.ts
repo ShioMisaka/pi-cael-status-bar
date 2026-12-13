@@ -101,7 +101,8 @@ test("callSummary: each tool's argument summary in pi's colours", () => {
 test("metricsOf: lines, edits, matches, results, entries, exit codes, limits and truncation", () => {
 	const m = (tool: Builtin, args?: unknown, result?: ResultLike, isError = false) =>
 		metricsOf(tool, args ?? {}, result, isError, LOOK);
-	assert.deepEqual(m("read", {}, text("a\nb\nc\n")), [paint("dim", "4 lines")]);
+	// pi's own count (splitLinesForCounting): a trailing newline ends the last line instead of opening an empty one.
+	assert.deepEqual(m("read", {}, text("a\nb\nc\n")), [paint("dim", "3 lines")]);
 	const imageOnly = { content: [{ type: "image", data: "…" }] };
 	assert.deepEqual(m("read", {}, imageOnly as ResultLike), [paint("dim", "image")]);
 	assert.deepEqual(m("write", { content: "a\nb\n" }), [paint("dim", "2 lines")]);
@@ -117,7 +118,8 @@ test("metricsOf: lines, edits, matches, results, entries, exit codes, limits and
 	);
 	assert.deepEqual(m("find", {}, text("No files found matching pattern")), [paint("dim", "0 results")]);
 	assert.deepEqual(m("ls", {}, text("d\n", { entryLimitReached: 100 })), [paint("dim", "1+ entries")]);
-	assert.deepEqual(m("bash", {}, text("x\n\ny\n")), [paint("dim", "2 lines")]);
+	// pi counts interior blank lines too: only the one a trailing newline makes is dropped.
+	assert.deepEqual(m("bash", {}, text("x\n\ny\n")), [paint("dim", "3 lines")]);
 	assert.deepEqual(m("bash", {}, text("x", { truncation: { truncated: true } })), [
 		paint("dim", "1 lines"),
 		paint("warning", "⚠ truncated"),
@@ -126,11 +128,27 @@ test("metricsOf: lines, edits, matches, results, entries, exit codes, limits and
 		paint("dim", "1 lines"),
 		paint("warning", "⚠ truncated"),
 	]);
-	assert.deepEqual(m("bash", {}, text("out\nCommand failed with exit code 3"), true), [paint("error", "exit 3")]);
+	assert.deepEqual(m("bash", {}, text("out\nCommand exited with code 3"), true), [paint("error", "exit 3")]);
 	assert.deepEqual(
-		m("bash", {}, text("Command failed with exit code 1\nCommand failed with exit code 2"), true),
+		m("bash", {}, text("Command exited with code 1\nCommand exited with code 2"), true),
 		[paint("error", "exit 2")],
-		"the code comes from pi's appended sentence, the last one, not an earlier line of the command's own log",
+		"the code comes from pi's appended sentence, the last one: a command's log may quote the sentence first",
+	);
+	assert.deepEqual(
+		m("read", {}, text("1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n\n[12 more lines in file. Use offset=11 to continue.]")),
+		[paint("dim", "10 lines")],
+		"pi's own `N more lines` notice paragraph is not one of the shown lines",
+	);
+	assert.deepEqual(
+		m(
+			"bash",
+			{},
+			text("out1\nout2\n\n[Showing lines 1-2 of 200. Full output saved to /tmp/prism-out]", {
+				truncation: { truncated: true },
+			}),
+		),
+		[paint("dim", "2 lines"), paint("warning", "⚠ truncated")],
+		"pi's own `[Showing lines …]` paragraph is not one of the output lines",
 	);
 	assert.deepEqual(m("read", {}, text("File not found"), true), []);
 	assert.deepEqual(m("grep", {}, text("")), []);
@@ -159,19 +177,43 @@ test("errorNote: the first line that says something, bash's status sentences ski
 		errorNote(
 			"bash",
 			text(
-				"npm ERR! Failed at the prism@0.6.0 build script.\nnpm ERR! This is probably not a problem with npm.\n\nCommand failed with exit code 1",
+				"npm ERR! Failed at the prism@0.6.0 build script.\nnpm ERR! This is probably not a problem with npm.\n\nCommand exited with code 1",
 			),
 			LOOK,
 		),
 		paint("error", "npm ERR! Failed at the prism@0.6.0 build script."),
 	);
 	assert.equal(
-		errorNote("bash", text("Command failed with exit code 1\n\nnpm ERR! Failed at the build script."), LOOK),
+		errorNote("bash", text("Command exited with code 1\n\nnpm ERR! Failed at the build script."), LOOK),
 		paint("error", "npm ERR! Failed at the build script."),
 	);
-	assert.equal(errorNote("bash", text("Command failed with exit code 1"), LOOK), "");
-	assert.equal(errorNote("bash", text("Command terminated without an exit code"), LOOK), "");
-	assert.equal(errorNote("bash", text("Command timed out after 30 seconds"), LOOK), "");
+	// A bare exit-code sentence stays note-less: the row's `exit N` metric already says it.
+	assert.equal(errorNote("bash", text("Command exited with code 1"), LOOK), "");
+	// A bare terminated or timed-out status is all the error says, so that sentence is the note; pi may continue
+	// the timed-out one on the same line, and the whole line is still one status.
+	assert.equal(
+		errorNote("bash", text("Command terminated without an exit code"), LOOK),
+		paint("error", "Command terminated without an exit code"),
+	);
+	assert.equal(
+		errorNote("bash", text("Command timed out after 30 seconds"), LOOK),
+		paint("error", "Command timed out after 30 seconds"),
+	);
+	assert.equal(
+		errorNote(
+			"bash",
+			text(
+				"Command timed out after 30 seconds. The shell exited with code 0 after 30 seconds, but background processes it started kept writing output until the timeout.",
+			),
+			LOOK,
+		),
+		paint(
+			"error",
+			"Command timed out after 30 seconds. The shell exited with code 0 after 30 seconds, but background processes it started kept writing output until the timeout.",
+		),
+	);
+	// `Command aborted` is not a status sentence: an aborted command has no exit code, so the note is where the row says what happened.
+	assert.equal(errorNote("bash", text("Command aborted"), LOOK), paint("error", "Command aborted"));
 	assert.equal(
 		errorNote("read", text("\n  File not found: /x (cwd: /y)\nmore"), LOOK),
 		paint("error", "File not found: /x (cwd: /y)"),

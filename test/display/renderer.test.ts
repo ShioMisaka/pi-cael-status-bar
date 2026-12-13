@@ -46,7 +46,7 @@ test("renderer: the result slot hands the header its metrics and error note; col
 	assert.deepEqual(
 		flush(
 			r.renderResult!(
-				TEXT("npm ERR! Failed at the prism@0.6.0 build script.\n\nCommand failed with exit code 1"),
+				TEXT("npm ERR! Failed at the prism@0.6.0 build script.\n\nCommand exited with code 1"),
 				{ expanded: false, isPartial: false },
 				T,
 				final,

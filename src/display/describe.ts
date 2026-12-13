@@ -169,7 +169,14 @@ const cutNotice = (text: string): string => {
 	return at === -1 ? text : text.slice(0, at);
 };
 
-const countLines = (text: string): number => text.split("\n").filter((line) => line.trim() !== "").length;
+/** pi's own line count (`splitLinesForCounting`, truncate.js): empty content is 0 lines, and a trailing newline
+ * ends the last line rather than opening an empty one, so a file ending in a newline is not one line too many. */
+const countLines = (text: string): number => {
+	if (text === "") return 0;
+	const lines = text.split("\n");
+	if (text.endsWith("\n")) lines.pop();
+	return lines.length;
+};
 
 const truncatedWarning = (tool: Builtin, details: Record<string, unknown>, look: Look): string[] => {
 	const truncation = argsOf(details.truncation);
@@ -194,12 +201,13 @@ const shellMetrics = (
 		// first; the code comes from the sentence pi appended last, and from no earlier line, matching errorNote's skip.
 		let code: string | undefined;
 		for (const line of text.split("\n")) {
-			const match = FAILED_SENTENCE.exec(line.trim());
+			const match = EXIT_CODE_SENTENCE.exec(line.trim());
 			if (match) code = match[1];
 		}
 		if (code !== undefined) metrics.push(look.brush.fg("error", `exit ${code}`));
 	} else if (text !== "") {
-		metrics.push(look.brush.fg("dim", `${countLines(text)} lines`));
+		// pi appends its truncation notice as a final paragraph, so the count stops there, over the shown output only.
+		metrics.push(look.brush.fg("dim", `${countLines(cutNotice(text))} lines`));
 	}
 	metrics.push(...truncatedWarning(tool, details, look));
 	return metrics;
@@ -263,7 +271,7 @@ export function metricsOf(
 					? hasImage(result)
 						? [look.brush.fg("dim", "image")]
 						: []
-					: [look.brush.fg("dim", `${text.split("\n").length} lines`)];
+					: [look.brush.fg("dim", `${countLines(cutNotice(text))} lines`)];
 			break;
 		}
 		case "write": {
@@ -289,20 +297,28 @@ export function metricsOf(
 	return metrics;
 }
 
-/** pi's closing sentence for a failed command's exit code; the capture is what `shellMetrics` reads the code from. */
-const FAILED_SENTENCE = /^Command failed with exit code (\d+)$/;
+/** pi's closing sentence for a failed command's exit code (bash.js appends `Command exited with code N`, never
+ * npm's own wording); the capture is what `shellMetrics` reads the code from, so reader and skip set cannot drift. */
+const EXIT_CODE_SENTENCE = /^Command exited with code (\d+)$/;
 
-/** pi's closing sentences for a failed command: they say why the tool failed, not what it failed on, so an error note skips them. */
-const STATUS_SENTENCES = [FAILED_SENTENCE, /^Command terminated without an exit code$/, /^Command timed out after /];
+/** Exactly pi's three status sentences for a failed command (bash.js): they say why the *tool* failed, not what it
+ * failed on, so an error note skips them. The timed-out one matches as a prefix, because pi may continue that line
+ * with the shell's later exit code. `Command aborted` is deliberately absent — see errorNote. */
+const STATUS_SENTENCES = [EXIT_CODE_SENTENCE, /^Command terminated without an exit code$/, /^Command timed out after /];
 
 /** The one-line error note: the first line of the error text that says something, in the error colour. */
 export function errorNote(tool: Builtin, result: ResultLike | undefined, look: Look): string {
 	const shell = tool === "bash" || tool === "powershell";
-	for (const line of textOf(result).split("\n")) {
-		const note = line.trim();
-		if (note === "") continue;
-		if (shell && STATUS_SENTENCES.some((pattern) => pattern.test(note))) continue;
-		return look.brush.fg("error", note);
-	}
-	return "";
+	const lines = textOf(result)
+		.split("\n")
+		.map((line) => line.trim())
+		.filter((line) => line !== "");
+	const first = lines.find((line) => !shell || !STATUS_SENTENCES.some((pattern) => pattern.test(line)));
+	if (first !== undefined) return look.brush.fg("error", first);
+	if (lines.length === 0) return "";
+	// Nothing but status sentences: the note is the first of them — except the exit-code sentence alone, whose
+	// `exit N` metric already says it, so that row stays note-less. `Command aborted` is no status sentence: an
+	// aborted command has no exit code, so this note is where the row says what happened.
+	if (lines.length === 1 && EXIT_CODE_SENTENCE.test(lines[0]!)) return "";
+	return look.brush.fg("error", lines[0]!);
 }
