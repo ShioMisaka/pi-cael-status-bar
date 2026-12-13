@@ -22,6 +22,14 @@ export const NF = {
 	mdPulse: 0xf0430, // nf-md-pulse
 	mdClock: 0xf0954, // nf-md-clock
 	mdSigma: 0xf04a0, // nf-md-sigma
+	faFileAlt: 0xf15c, // nf-fa-file_text
+	faSearch: 0xf002, // nf-fa-search
+	faFolderOpenO: 0xf115, // nf-fa-folder_open_o
+	faFolderO: 0xf114, // nf-fa-folder_o
+	faPencilSquareO: 0xf044, // nf-fa-pencil_square_o
+	faFloppyO: 0xf0c7, // nf-fa-floppy_o
+	faTerminal: 0xf120, // nf-fa-terminal
+	faChevronRight: 0xf054, // nf-fa-chevron_right
 	powerline: 0xe0b0, // nf-pl-left_hard_divider: the block separator
 	powerlineLeft: 0xe0b2, // nf-pl-right_hard_divider: a block's left cap
 } as const;
