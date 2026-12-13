@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Component, visibleWidth } from "@earendil-works/pi-tui";
 import { PrismCard } from "../src/card.ts";
-import { DEFAULTS } from "../src/config.ts";
+import { DEFAULTS, loadConfig } from "../src/config.ts";
 import { plain, T } from "./support/theme.ts";
 
 test("PrismCard: fixed-width framed card with config summary, ten tier rows, stats line; any key closes", () => {
@@ -47,6 +47,12 @@ test("PrismCard: enhance row reflects off, a configured model and context off", 
 	const rowOf = (enhance: typeof DEFAULTS.enhance) =>
 		plain(new PrismCard({ ...DEFAULTS, enhance }, T, "no samples yet", () => {}).render(80)[9]!);
 	assert.ok(rowOf({ ...DEFAULTS.enhance, enabled: false }).includes("enhance off"));
+	// Whitespace-only enhance.model loaded through loadConfig normalizes to unset and renders as "current".
+	assert.ok(
+		plain(
+			new PrismCard(loadConfig({ enhance: { model: "   " } }).cfg, T, "no samples yet", () => {}).render(80)[9]!,
+		).includes("on · current · lowest"),
+	);
 	// `zai/glm-4.6` makes the value exactly 35 columns — all the room the frame leaves a row — so the string survives untruncated.
 	assert.ok(
 		rowOf({

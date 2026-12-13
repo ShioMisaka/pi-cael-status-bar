@@ -33,7 +33,7 @@ export interface FooterInput {
 	tps: Tps;
 	git: GitReader;
 	spin: number;
-	/** 会话统计的惰性读取（入口里带缓存）；在 try 内调用，与今天一致。 */
+	/** Lazy session stats reader (cached at the entry); called inside the try block so a host read error degrades cleanly. */
 	sess: () => SessStats | null;
 }
 

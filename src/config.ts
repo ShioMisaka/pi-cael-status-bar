@@ -1,4 +1,4 @@
-import type { ThinkingLevel } from "./thinking.ts";
+import { THINKING_LEVELS, type ThinkingLevel } from "./thinking.ts";
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
@@ -6,6 +6,15 @@ export type TpsStatsSetting = "both" | "mu" | "p95" | "none";
 
 /** `lowest` is not a pi level: it means "ask for as little reasoning as the model can go", resolved per model later. */
 export type EnhanceThinking = "lowest" | ThinkingLevel;
+
+interface AttentionConfig {
+	enabled: boolean;
+	sound: boolean;
+	volume: number;
+	title: boolean;
+}
+
+export type { AttentionConfig };
 
 export interface EnhanceConfig {
 	enabled: boolean;
@@ -25,7 +34,7 @@ export interface Config {
 	cache: { good: number; ok: number };
 	tools: { maxGroups: number };
 	tps: { enabled: boolean; sparkline: number; stats: TpsStatsSetting };
-	attention: { enabled: boolean; sound: boolean; volume: number; title: boolean };
+	attention: AttentionConfig;
 	enhance: EnhanceConfig;
 }
 
@@ -100,13 +109,17 @@ function str(raw: unknown, path: string, warnings: Warnings): string {
 	return "";
 }
 
-function oneOf<T extends string>(raw: unknown, path: string, allowed: readonly [T, ...T[]], warnings: Warnings): T {
+function oneOf<T extends string>(
+	raw: unknown,
+	path: string,
+	allowed: readonly [T, ...T[]],
+	def: T,
+	warnings: Warnings,
+): T {
 	if ((allowed as readonly unknown[]).includes(raw)) return raw as T;
 	if (raw !== undefined)
-		warnings.push(
-			`${path}: expected ${allowed.map((a) => `"${a}"`).join(" or ")}, got ${show(raw)}; using "${allowed[0]}"`,
-		);
-	return allowed[0];
+		warnings.push(`${path}: expected ${allowed.map((a) => `"${a}"`).join(" or ")}, got ${show(raw)}; using "${def}"`);
+	return def;
 }
 
 /** Validates the `piPrism` settings namespace. Unknown keys are ignored; invalid values fall back to defaults with a warning. */
@@ -147,15 +160,15 @@ export function loadConfig(raw: unknown): { cfg: Config; warnings: Warnings } {
 	return {
 		cfg: {
 			enabled: bool(r.enabled, "piPrism.enabled", DEFAULTS.enabled, warnings),
-			icons: oneOf(r.icons, "piPrism.icons", ["nerd", "ascii"], warnings),
-			style: oneOf(r.style, "piPrism.style", ["blocks", "plain"], warnings),
+			icons: oneOf(r.icons, "piPrism.icons", ["nerd", "ascii"], DEFAULTS.icons, warnings),
+			style: oneOf(r.style, "piPrism.style", ["blocks", "plain"], DEFAULTS.style, warnings),
 			context,
 			cache,
 			tools: { maxGroups: num(tools.maxGroups, "tools.maxGroups", DEFAULTS.tools.maxGroups, warnings) },
 			tps: {
 				enabled: bool(tps.enabled, "piPrism.tps.enabled", DEFAULTS.tps.enabled, warnings),
 				sparkline: num(tps.sparkline, "tps.sparkline", DEFAULTS.tps.sparkline, warnings),
-				stats: oneOf(tps.stats, "piPrism.tps.stats", ["both", "mu", "p95", "none"], warnings),
+				stats: oneOf(tps.stats, "piPrism.tps.stats", ["both", "mu", "p95", "none"], DEFAULTS.tps.stats, warnings),
 			},
 			attention: {
 				enabled: bool(attention.enabled, "piPrism.attention.enabled", DEFAULTS.attention.enabled, warnings),
@@ -165,11 +178,13 @@ export function loadConfig(raw: unknown): { cfg: Config; warnings: Warnings } {
 			},
 			enhance: {
 				enabled: bool(enhance.enabled, "piPrism.enhance.enabled", DEFAULTS.enhance.enabled, warnings),
-				model: str(enhance.model, "piPrism.enhance.model", warnings),
+				// Trim once at config load so model resolution, /prism enhance status and PrismCard agree on blank refs.
+				model: str(enhance.model, "piPrism.enhance.model", warnings).trim(),
 				thinking: oneOf(
 					enhance.thinking,
 					"piPrism.enhance.thinking",
-					["lowest", "off", "minimal", "low", "medium", "high", "xhigh", "max"],
+					["lowest", ...THINKING_LEVELS],
+					DEFAULTS.enhance.thinking,
 					warnings,
 				),
 				context: {

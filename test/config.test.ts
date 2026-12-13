@@ -183,3 +183,12 @@ test("loadConfig: tps.sparkline accepts 0 (no bars) and rejects 25; tps.stats fa
 		'piPrism.tps.stats: expected "both" or "mu" or "p95" or "none", got "avg"; using "both"',
 	]);
 });
+
+test("loadConfig: enhance.model trims outer whitespace and treats whitespace-only strings as unset without warnings", () => {
+	const blank = loadConfig({ enhance: { model: "   \t " } });
+	assert.equal(blank.cfg.enhance.model, "");
+	assert.deepEqual(blank.warnings, []);
+	const padded = loadConfig({ enhance: { model: "  zai/glm-5.4  " } });
+	assert.equal(padded.cfg.enhance.model, "zai/glm-5.4");
+	assert.deepEqual(padded.warnings, []);
+});

@@ -6,10 +6,20 @@ import { type Color, parseColor } from "@earendil-works/pi-tui";
 export type ThinkingLevel = ReturnType<ExtensionAPI["getThinkingLevel"]>;
 
 /** pi's thinking levels, lowest first. */
-const LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const satisfies readonly ThinkingLevel[];
+const THINKING_LEVELS = [
+	"off",
+	"minimal",
+	"low",
+	"medium",
+	"high",
+	"xhigh",
+	"max",
+] as const satisfies readonly ThinkingLevel[];
+
+export { THINKING_LEVELS };
 
 /** Fails to compile when pi gains a level this file does not know about. */
-export type AllLevelsListed = [Exclude<ThinkingLevel, (typeof LEVELS)[number]>] extends [never] ? true : never;
+export type AllLevelsListed = [Exclude<ThinkingLevel, (typeof THINKING_LEVELS)[number]>] extends [never] ? true : never;
 
 /** The reasoning fields `ctx.model` carries; a structural subset, so tests can pass plain objects. */
 export interface ReasoningCapable {
@@ -30,18 +40,18 @@ function supportsLevel(model: ReasoningCapable, level: ThinkingLevel): boolean {
 export function topThinkingLevel(model: ReasoningCapable | undefined): ThinkingLevel | undefined {
 	if (!model?.reasoning) return undefined;
 	let top: ThinkingLevel = "off";
-	for (const level of LEVELS) if (supportsLevel(model, level)) top = level;
+	for (const level of THINKING_LEVELS) if (supportsLevel(model, level)) top = level;
 	return top;
 }
 
 /**
  * The lowest thinking level a model supports, or `undefined` when it does not reason or supports nothing.
- * Walks `LEVELS` from the bottom under `supportsLevel`'s mapping rule, so the enhancement flow can ask a
+ * Walks `THINKING_LEVELS` from the bottom under `supportsLevel`'s mapping rule, so the enhancement flow can ask a
  * model for as little reasoning as it can go.
  */
 export function lowestThinkingLevel(model: ReasoningCapable | undefined): ThinkingLevel | undefined {
 	if (!model?.reasoning) return undefined;
-	for (const level of LEVELS) if (supportsLevel(model, level)) return level;
+	for (const level of THINKING_LEVELS) if (supportsLevel(model, level)) return level;
 	return undefined;
 }
 
