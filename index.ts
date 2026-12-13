@@ -12,7 +12,7 @@ import { createEnhance, type EnhanceIO, SYSTEM_ENHANCE_IO } from "./src/enhance/
 import { type FooterHost, footerLines } from "./src/footer.ts";
 import { GIT_POLL_MS, type GitRunner, gitReader, SYSTEM_GIT } from "./src/git.ts";
 import { newRun } from "./src/rows/state.ts";
-import { type SessStats, sessionStats } from "./src/session.ts";
+import { type SessStats, sessionStats, subagentTokens } from "./src/session.ts";
 import { cleanName } from "./src/text.ts";
 import { SYSTEM_TIMERS, type TimerHandle, type Timers } from "./src/timers.ts";
 import { newToolState } from "./src/tools.ts";
@@ -62,6 +62,8 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 	let fast: TimerHandle | undefined;
 	let poll: TimerHandle | undefined;
 	let spin = 0;
+	// pi-subagents' live reports for this session; `reset()` starts a new session from its entries alone, `/prism reload` keeps the count running.
+	let agentTokens = 0;
 
 	const repaint = (): void => host?.tui.requestRender();
 	const reader = gitReader(git, repaint);
@@ -148,7 +150,7 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 		ctx && host
 			? footerLines(
 					width,
-					{ ctx, host, cfg, run, tools, tps, git: reader, spin, sess: sessionStatsCached },
+					{ ctx, host, cfg, run, tools, tps, git: reader, spin, agentTokens, sess: sessionStatsCached },
 					Date.now(),
 				)
 			: [];
@@ -193,6 +195,7 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 		tools.done.clear();
 		tps = new Tps();
 		sess = undefined;
+		agentTokens = 0;
 		spin = 0;
 	};
 
@@ -290,6 +293,14 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 		if (event.message.stopReason === "aborted" || event.message.stopReason === "error") tps.abort();
 		else tps.end(event.message.usage.output, Date.now());
 		stopFast();
+		repaint();
+	});
+
+	// pi-subagents reports every agent's spend here, live and regardless of its own `reportUsage`; the footer adds what the session entries do not carry yet.
+	pi.events.on("subagents:usage", (data: unknown) => {
+		const tokens = subagentTokens(data);
+		if (tokens === 0) return;
+		agentTokens += tokens;
 		repaint();
 	});
 

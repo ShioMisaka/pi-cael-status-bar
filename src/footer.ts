@@ -33,6 +33,8 @@ export interface FooterInput {
 	tps: Tps;
 	git: GitReader;
 	spin: number;
+	/** What pi-subagents has reported live for this session; only the part the session's entries do not carry yet reaches Σ. */
+	agentTokens: number;
 	/** Lazy session stats reader (cached at the entry); called inside the try block so a host read error degrades cleanly. */
 	sess: () => SessStats | null;
 }
@@ -41,6 +43,10 @@ export function footerLines(width: number, d: FooterInput, now: number): string[
 	try {
 		const cu = d.ctx.getContextUsage();
 		const sessNow = d.sess();
+		// pi-subagents reports live while its own `reportUsage` lands the same spend on toolResult entries; Σ takes only the share the entries do not carry yet, so one agent's tokens are never counted twice.
+		const sess = sessNow
+			? { ...sessNow, tokens: sessNow.tokens + Math.max(0, d.agentTokens - sessNow.toolResultTokens) }
+			: null;
 		const top = d.ctx.thinkingLevel === undefined ? false : d.ctx.thinkingLevel === topThinkingLevel(d.ctx.model);
 		const identity = row1(
 			{
@@ -65,7 +71,7 @@ export function footerLines(width: number, d: FooterInput, now: number): string[
 			[
 				identity,
 				below(row2(d.tools, d.cfg, d.host.theme, now)),
-				below(row3({ run: d.run, cacheHit: sessNow?.cacheHit ?? null, sess: sessNow }, d.cfg, d.host.theme, now)),
+				below(row3({ run: d.run, cacheHit: sessNow?.cacheHit ?? null, sess }, d.cfg, d.host.theme, now)),
 			],
 			width,
 		);

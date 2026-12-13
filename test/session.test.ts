@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sessionStats } from "../src/session.ts";
+import { sessionStats, subagentTokens } from "../src/session.ts";
 
 test("sessionStats: empty → zeros and nulls", () => {
-	assert.deepEqual(sessionStats([], undefined, 1000), { startMs: null, toolCalls: 0, tokens: 0, cacheHit: null });
+	assert.deepEqual(sessionStats([], undefined, 1000), {
+		startMs: null,
+		toolCalls: 0,
+		tokens: 0,
+		toolResultTokens: 0,
+		cacheHit: null,
+	});
 });
 
 test("sessionStats: sums usage across entry kinds, counts toolResults, keeps the last assistant's cache hit", () => {
@@ -25,6 +31,7 @@ test("sessionStats: sums usage across entry kinds, counts toolResults, keeps the
 		startMs: Date.parse("2026-12-01T10:00:00Z"),
 		toolCalls: 2,
 		tokens: 513,
+		toolResultTokens: 5,
 		cacheHit: 0,
 	});
 	assert.equal(sessionStats(entries.slice(0, 1), undefined, now).cacheHit, 75);
@@ -37,4 +44,13 @@ test("sessionStats: garbage usage is ignored (zero prompt → null cache hit); i
 	assert.equal(sessionStats([], "nope", 1000).startMs, null);
 	assert.equal(sessionStats([], new Date(5000).toISOString(), 1000).startMs, 5000);
 	assert.equal(sessionStats([], new Date(100_000).toISOString(), 1000).startMs, null);
+});
+
+test("subagentTokens: totalTokens when it is a non-negative finite number, else the sum of the numeric parts; anything else is 0", () => {
+	assert.equal(subagentTokens({ usage: { totalTokens: 5, input: 1, output: 2 } }), 5);
+	assert.equal(subagentTokens({ usage: { input: 1, output: 2, cacheRead: 3, cacheWrite: 4 } }), 10);
+	assert.equal(subagentTokens({ usage: { input: "x", cacheRead: 2 } }), 2);
+	assert.equal(subagentTokens({ usage: { totalTokens: -3 } }), 0);
+	assert.equal(subagentTokens({}), 0);
+	assert.equal(subagentTokens(undefined), 0);
 });

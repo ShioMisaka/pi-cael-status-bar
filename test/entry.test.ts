@@ -484,3 +484,32 @@ test("wiring: a footer tick that arrives late marks a stall, and the message who
 	endMessage(h, 100);
 	assert.match(rowWith(h.rows(), /μ/), /100 tps · μ 100 · p95 100 $/);
 });
+
+test("wiring: Σ adds what subagents spent live, minus whatever the session's entries already carry; reset clears it, /prism reload keeps it", async (t: TestContext) => {
+	t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+	const h = harness();
+	h.session.entries.push({ type: "message", message: { role: "assistant", usage: { input: 40, output: 10 } } });
+	h.fire("session_start");
+	const sigma = () =>
+		plain(rowStarting(h.rows(), `${LEAD}${RUN}`))
+			.trim()
+			.split(" ")
+			.at(-1);
+	assert.equal(sigma(), "50");
+	h.emit("subagents:usage", { id: "a", usage: { totalTokens: 120 } });
+	h.emit("subagents:usage", { usage: { input: 1, output: 2 } });
+	h.emit("subagents:usage", {});
+	assert.equal(sigma(), "173");
+	// pi-subagents' own `reportUsage` lands the first 120 on a tool result (the entries now hold 170):
+	// only the remaining 3 are still added — 173, not 293.
+	h.session.leaf = "leaf2";
+	h.session.entries.push({
+		type: "message",
+		message: { role: "toolResult", toolName: "Agent", usage: { input: 100, output: 20 } },
+	});
+	assert.equal(sigma(), "173");
+	await h.prism()("reload", h.ctx);
+	assert.equal(sigma(), "173", "a reload keeps the live count");
+	h.fire("session_start");
+	assert.equal(sigma(), "170", "a new session starts from the entries alone");
+});

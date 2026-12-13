@@ -13,6 +13,7 @@ const sess3: SessStats = {
 	startMs: 1_000_000 - 2 * 3_600_000 - 32 * 60_000,
 	toolCalls: 84,
 	tokens: 3_900_000,
+	toolResultTokens: 0,
 	cacheHit: 98,
 };
 const HEAD = `${RUN}  ✓ 3m 24s`;
