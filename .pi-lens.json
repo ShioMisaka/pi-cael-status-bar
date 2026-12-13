@@ -16,8 +16,8 @@
 				"ast-grep:large-class"
 			]
 		},
-		"no-unknown-parameters": { "ignorePaths": ["src/config.ts", "src/attention/persist.ts", "src/enhance/context.ts", "src/session.ts"] },
-		"no-runtime-typeof": { "ignorePaths": ["src/config.ts", "src/attention/persist.ts", "src/enhance/context.ts", "src/session.ts"] },
-		"no-unsafe-dictionary-unknown": { "ignorePaths": ["src/config.ts", "src/attention/persist.ts", "src/enhance/context.ts", "src/session.ts"] }
+		"no-unknown-parameters": { "ignorePaths": ["src/config.ts", "src/attention/persist.ts", "src/enhance/context.ts", "src/session.ts", "src/display/describe.ts"] },
+		"no-runtime-typeof": { "ignorePaths": ["src/config.ts", "src/attention/persist.ts", "src/enhance/context.ts", "src/session.ts", "src/display/describe.ts"] },
+		"no-unsafe-dictionary-unknown": { "ignorePaths": ["src/config.ts", "src/attention/persist.ts", "src/enhance/context.ts", "src/session.ts", "src/display/describe.ts"] }
 	}
 }

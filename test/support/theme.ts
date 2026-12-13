@@ -13,6 +13,8 @@ const TOKENS: Record<string, readonly [index: number, hex: string]> = {
 	error: [1, "#ea7f81"],
 	mdLink: [12, "#69add0"],
 	bashMode: [6, "#5eb286"],
+	toolTitle: [7, "#dee0e1"],
+	toolOutput: [8, "#9da5a9"],
 	thinkingOff: [8, "#6c767b"],
 	thinkingMinimal: [14, "#68808d"],
 	thinkingLow: [14, "#5489a4"],

@@ -1,0 +1,169 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import type { Builtin } from "../../src/display/classify.ts";
+import {
+	callSummary,
+	errorNote,
+	familyColor,
+	lineRange,
+	metricsOf,
+	pathText,
+	type ResultLike,
+} from "../../src/display/describe.ts";
+import { LOOK } from "../support/display.ts";
+import { paint, plain, rgb, T } from "../support/theme.ts";
+
+const text = (body: string, details?: unknown): ResultLike => ({ content: [{ type: "text", text: body }], details });
+
+test("pathText: relative to cwd inside it, ~ under home, absolute elsewhere; accent-coloured; empty and invalid arguments", () => {
+	assert.equal(pathText("/home/me/.pi/src/x.ts", LOOK), paint("accent", "src/x.ts"));
+	assert.equal(pathText("src/x.ts", LOOK), paint("accent", "src/x.ts"));
+	assert.equal(pathText("/home/me/other/y.md", LOOK), paint("accent", "~/other/y.md"));
+	assert.equal(pathText("/etc/hosts", LOOK), paint("accent", "/etc/hosts"));
+	assert.equal(pathText("", LOOK), paint("toolOutput", "..."));
+	assert.equal(pathText("", LOOK, "."), paint("toolOutput", "."));
+	assert.equal(pathText(undefined, LOOK), paint("toolOutput", "..."), "arguments still streaming: no path yet");
+	assert.equal(pathText(42, LOOK), paint("error", "[invalid arg]"));
+});
+
+test("pathText: OSC 8 links when the terminal supports them", () => {
+	const linked = pathText("src/x.ts", { ...LOOK, hyperlinks: true });
+	assert.ok(linked.includes(pathToFileURL("/home/me/.pi/src/x.ts").href));
+	assert.equal(plain(linked), "src/x.ts");
+});
+
+test("lineRange: pi's formatReadLineRange rules, reimplemented because this package never imports pi's values", () => {
+	assert.deepEqual(
+		[
+			[undefined, undefined],
+			[null, null],
+			[10, undefined],
+			[10, 40],
+			["10", "5"],
+			[undefined, 5],
+			[1, 1],
+			["x", 5],
+			[10, "x"],
+			[" 12 ", null],
+		].map(([o, l]) => lineRange(o, l)),
+		["", "", ":10", ":10-49", ":10-14", ":1-5", ":1-1", "", "", ":12"],
+	);
+});
+
+test("familyColor: reads blue, writes the fixed warm colour by appearance, commands the theme's terminal colour", () => {
+	assert.equal(familyColor("read", LOOK)("x"), paint("mdLink", "x"));
+	assert.equal(familyColor("command", LOOK)("x"), paint("bashMode", "x"));
+	assert.equal(familyColor("write", LOOK)("x"), `${rgb("#f0a35e")}x\x1b[39m`);
+	assert.equal(familyColor("write", { ...LOOK, appearance: "light" })("x"), `${rgb("#b45f2d")}x\x1b[39m`);
+});
+
+test("callSummary: each tool's argument summary in pi's colours", () => {
+	const s = (tool: "read", args: unknown) => callSummary(tool, args, LOOK);
+	assert.equal(
+		s("read", { path: "src/config.ts", offset: 10, limit: 40 }),
+		`${paint("accent", "src/config.ts")}${paint("warning", ":10-49")}`,
+	);
+	assert.equal(s("read", { file_path: "/home/me/.pi/index.ts" }), paint("accent", "index.ts"));
+	assert.equal(s("read", "not an object"), paint("toolOutput", "..."));
+	assert.equal(callSummary("bash", { command: "npm test" }, LOOK), T.bold(paint("toolTitle", "npm test")));
+	assert.equal(
+		callSummary("bash", { command: "npm test\nnpm run lint", timeout: 30 }, LOOK),
+		`${T.bold(paint("toolTitle", "npm test"))} ${paint("dim", "⋯")} ${paint("muted", "(timeout 30s)")}`,
+	);
+	assert.equal(plain(callSummary("bash", { command: "" }, LOOK)), "");
+	assert.equal(callSummary("write", { file_path: "index.ts" }, LOOK), paint("accent", "index.ts"));
+	assert.equal(
+		callSummary("grep", { pattern: "TODO", path: "src", glob: "*.ts", limit: 50 }, LOOK),
+		`${paint("accent", "/TODO/")}${paint("toolOutput", " in ")}${paint("accent", "src")}${paint("toolOutput", " (*.ts)")}${paint("toolOutput", " limit 50")}`,
+	);
+	assert.equal(
+		callSummary("find", { pattern: "*.test.ts", path: "", limit: 10 }, LOOK),
+		`${paint("accent", "*.test.ts")}${paint("toolOutput", " in ")}${paint("toolOutput", ".")}${paint("toolOutput", " (limit 10)")}`,
+	);
+	assert.equal(
+		callSummary("grep", {}, LOOK),
+		`${paint("accent", "//")}${paint("toolOutput", " in ")}${paint("toolOutput", ".")}`,
+	);
+	assert.equal(
+		callSummary("ls", { path: "docs", limit: 5 }, LOOK),
+		`${paint("accent", "docs")}${paint("toolOutput", " (limit 5)")}`,
+	);
+});
+
+test("metricsOf: lines, edits, matches, results, entries, exit codes, limits and truncation", () => {
+	const m = (tool: Builtin, args?: unknown, result?: ResultLike, isError = false) =>
+		metricsOf(tool, args ?? {}, result, isError, LOOK);
+	assert.deepEqual(m("read", {}, text("a\nb\nc\n")), [paint("dim", "4 lines")]);
+	const imageOnly = { content: [{ type: "image", data: "…" }] };
+	assert.deepEqual(m("read", {}, imageOnly as ResultLike), [paint("dim", "image")]);
+	assert.deepEqual(m("write", { content: "a\nb\n" }), [paint("dim", "2 lines")]);
+	assert.deepEqual(m("edit", {}, text("", { diff: "@@ -1,2 +1,3 @@\n 1 a\n-2 b\n+2 b\n+3 c\n 4 d" })), [
+		paint("success", "+2"),
+		paint("error", "−1"),
+	]);
+	assert.deepEqual(m("grep", {}, text("a:1:x\nb:2:y\n")), [paint("dim", "2 matches")]);
+	assert.deepEqual(m("grep", {}, text("No matches found")), [paint("dim", "0 matches")]);
+	assert.deepEqual(
+		m("grep", {}, text("a:1:x\n\n[100 matches limit reached. Use limit=200 for more]", { matchLimitReached: 100 })),
+		[paint("dim", "1+ matches")],
+	);
+	assert.deepEqual(m("find", {}, text("No files found matching pattern")), [paint("dim", "0 results")]);
+	assert.deepEqual(m("ls", {}, text("d\n", { entryLimitReached: 100 })), [paint("dim", "1+ entries")]);
+	assert.deepEqual(m("bash", {}, text("x\n\ny\n")), [paint("dim", "2 lines")]);
+	assert.deepEqual(m("bash", {}, text("x", { truncation: { truncated: true } })), [
+		paint("dim", "1 lines"),
+		paint("warning", "⚠ truncated"),
+	]);
+	assert.deepEqual(m("bash", {}, text("x", { fullOutputPath: "/tmp/out" })), [
+		paint("dim", "1 lines"),
+		paint("warning", "⚠ truncated"),
+	]);
+	assert.deepEqual(m("bash", {}, text("out\nCommand failed with exit code 3"), true), [paint("error", "exit 3")]);
+	assert.deepEqual(m("read", {}, text("File not found"), true), []);
+	assert.deepEqual(m("grep", {}, text("")), []);
+	assert.deepEqual(m("bash", {}), []);
+});
+
+test("metricsOf and errorNote: a result with no content or garbage details yields nothing instead of throwing", () => {
+	for (const odd of [
+		{},
+		{ content: [] },
+		{ content: "nope" },
+		{ content: [{ type: "text" }] },
+		{ content: [{ type: "text", text: "a" }], details: "garbage" },
+	]) {
+		const result = odd as ResultLike;
+		assert.doesNotThrow(() => metricsOf("read", {}, result, true, LOOK));
+		assert.doesNotThrow(() => errorNote("bash", result, LOOK));
+	}
+	assert.deepEqual(metricsOf("read", {}, {} as ResultLike, false, LOOK), []);
+	assert.equal(errorNote("bash", { content: [{ type: "text" }] }, LOOK), "");
+});
+
+test("errorNote: the first line that says something, bash's status sentences skipped", () => {
+	// pi appends the status sentence after the command's output, so an npm failure reads errors first.
+	assert.equal(
+		errorNote(
+			"bash",
+			text(
+				"npm ERR! Failed at the prism@0.6.0 build script.\nnpm ERR! This is probably not a problem with npm.\n\nCommand failed with exit code 1",
+			),
+			LOOK,
+		),
+		paint("error", "npm ERR! Failed at the prism@0.6.0 build script."),
+	);
+	assert.equal(
+		errorNote("bash", text("Command failed with exit code 1\n\nnpm ERR! Failed at the build script."), LOOK),
+		paint("error", "npm ERR! Failed at the build script."),
+	);
+	assert.equal(errorNote("bash", text("Command failed with exit code 1"), LOOK), "");
+	assert.equal(errorNote("bash", text("Command terminated without an exit code"), LOOK), "");
+	assert.equal(errorNote("bash", text("Command timed out after 30 seconds"), LOOK), "");
+	assert.equal(
+		errorNote("read", text("\n  File not found: /x (cwd: /y)\nmore"), LOOK),
+		paint("error", "File not found: /x (cwd: /y)"),
+	);
+	assert.equal(errorNote("edit", text(""), LOOK), "");
+	assert.equal(errorNote("edit", undefined, LOOK), "");
+});
