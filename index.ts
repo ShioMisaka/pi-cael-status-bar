@@ -297,6 +297,7 @@ export default function prism(pi: ExtensionAPI, deps: Partial<PrismDeps> = {}): 
 	});
 
 	// pi-subagents reports every agent's spend here, live and regardless of its own `reportUsage`; the footer adds what the session entries do not carry yet.
+	// pi-lens-ignore: no-unknown-parameters — pi-subagents' payload is decoded on the next line by `subagentTokens`, never left unparsed.
 	pi.events.on("subagents:usage", (data: unknown) => {
 		const tokens = subagentTokens(data);
 		if (tokens === 0) return;

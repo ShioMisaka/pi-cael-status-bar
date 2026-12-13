@@ -51,6 +51,8 @@ test("subagentTokens: totalTokens when it is a non-negative finite number, else 
 	assert.equal(subagentTokens({ usage: { input: 1, output: 2, cacheRead: 3, cacheWrite: 4 } }), 10);
 	assert.equal(subagentTokens({ usage: { input: "x", cacheRead: 2 } }), 2);
 	assert.equal(subagentTokens({ usage: { totalTokens: -3 } }), 0);
+	assert.equal(subagentTokens({ usage: { totalTokens: Number.POSITIVE_INFINITY } }), 0);
+	assert.equal(subagentTokens({ usage: { totalTokens: Number.NaN } }), 0);
 	assert.equal(subagentTokens({}), 0);
 	assert.equal(subagentTokens(undefined), 0);
 });
