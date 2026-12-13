@@ -75,3 +75,26 @@ test("wiring: the tick stops at agent_end and session_start, goes with /prism re
 	print.fire("tool_execution_start", { toolCallId: "t1", toolName: "read" });
 	assert.equal(print.intervals.size, 0);
 });
+
+test("wiring: session_shutdown stops the animation tick with a built-in tool still in flight, leaving only the footer's poll", () => {
+	const h = harness();
+	h.fire("session_start");
+	h.fire("agent_start");
+	h.fire("tool_execution_start", { toolCallId: "t1", toolName: "read" });
+	h.fire("session_shutdown", { reason: "quit" });
+	assert.deepEqual(intervals(h), [GIT_POLL_MS], "a tick must never outlive the session");
+});
+
+test("wiring: concurrent built-in tools share one animation tick, which the last one to end stops", () => {
+	const h = harness();
+	h.fire("session_start");
+	h.fire("agent_start");
+	h.fire("tool_execution_start", { toolCallId: "t1", toolName: "read" });
+	h.fire("tool_execution_start", { toolCallId: "t2", toolName: "bash" });
+	assert.equal(intervals(h).filter((ms) => ms === 200).length, 1, "one tick, however many tools are in flight");
+	h.fire("tool_execution_end", { toolCallId: "t1", toolName: "read", result: "", isError: false });
+	assert.deepEqual(intervals(h), [GIT_POLL_MS, 1000, 200], "the tick stays while t2 still runs");
+	h.fire("tool_execution_end", { toolCallId: "t2", toolName: "bash", result: "", isError: false });
+	// The tick is gone; the run's own slow timer stays, because no agent_end has fired.
+	assert.deepEqual(intervals(h), [GIT_POLL_MS, 1000]);
+});
