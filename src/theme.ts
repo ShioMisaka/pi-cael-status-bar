@@ -97,3 +97,19 @@ export interface Piece {
 	brush: Brush;
 	make(text: string, pri: number, opts?: Omit<Seg, "text" | "w" | "pri" | "tint" | "bg">): Seg;
 }
+
+/** The shared block recipe: optional tonal background, matching brush, and the padding/gap pieces that carry it. */
+export interface BlockStyle {
+	bg?: Color;
+	brush: Brush;
+	pad: string;
+	gap: string;
+}
+
+/** One place for the block recipe row 1 and the tps meter share, so their padding, tint and fallback cannot drift. */
+export function blockStyle(theme: Theme, surface: Color | undefined, base: Color | undefined, own?: Color): BlockStyle {
+	const bg = surface ? (own ?? (base ? tonal(base, surface, blockLift(theme.appearance)) : undefined)) : undefined;
+	const brush = bg ? blockBrush(theme, bg) : plainBrush(theme);
+	const pad = bg ? theme.style(" ", { bg }) : "";
+	return { ...(bg ? { bg } : {}), brush, pad, gap: bg ? pad : " " };
+}

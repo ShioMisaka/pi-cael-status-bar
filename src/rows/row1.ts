@@ -5,7 +5,7 @@ import type { Config, TpsStatsSetting } from "../config.ts";
 import type { GitStatus } from "../git.ts";
 import { PRI, type Row, type Seg, seg } from "../segments.ts";
 import { bar, ICONS } from "../text.ts";
-import { type Brush, blockBrush, blockLift, type Piece, plainBrush, powerline, tokenColor, tonal } from "../theme.ts";
+import { type Brush, blockStyle, type Piece, powerline, tokenColor } from "../theme.ts";
 import { rainbow, type ThinkingLevel } from "../thinking.ts";
 import { type TpsMeterOptions, type TpsMeterRender, type TpsStatKey, type TpsView, tpsMeter } from "../tps/index.ts";
 
@@ -42,7 +42,7 @@ type PieceOf = (tint: ThemeColor, own?: Color) => Piece;
 /** `󰉋 .pi` — the working directory, `~` at home. */
 function dirSeg(cwd: string, home: string, icon: string, piece: PieceOf): Seg {
 	const dir = piece("mdLink");
-	const name = cwd === home ? "~" : basename(cwd);
+	const name = cwd === home ? "~" : basename(cwd) || cwd;
 	return dir.make(
 		icon ? `${dir.brush.fg("mdLink", `${icon} `)}${dir.brush.fg("mdLink", name)}` : dir.brush.fg("mdLink", name),
 		PRI.dir,
@@ -122,13 +122,9 @@ export function row1(
 ): Row & { right: readonly Seg[] } {
 	const icons = ICONS[cfg.icons];
 	const surface = cfg.style === "blocks" && cfg.icons !== "ascii" ? tokenColor(theme, "toolPendingBg") : undefined;
-	const lift = blockLift(theme.appearance);
 	const piece = (tint: ThemeColor, own?: Color): Piece => {
-		const fg = surface ? tokenColor(theme, tint) : undefined;
-		// A block's background: its own fixed colour when it has one, else a tint of the surface.
-		const bg = surface ? (own ?? (fg ? tonal(fg, surface, lift) : undefined)) : undefined;
-		const brush = bg ? blockBrush(theme, bg) : plainBrush(theme);
-		const pad = bg ? theme.style(" ", { bg }) : "";
+		const base = surface ? tokenColor(theme, tint) : undefined;
+		const { bg, brush, pad } = blockStyle(theme, surface, base, own);
 		const make = (text: string, pri: number, opts: Omit<Seg, "text" | "w" | "pri" | "tint" | "bg"> = {}): Seg =>
 			seg(`${pad}${text}${pad}`, pri, { tint, ...(bg ? { bg } : {}), ...opts });
 		return { brush, make };

@@ -78,10 +78,15 @@ export function headerLine(h: HeaderInput, look: Look, width: number): string {
 	return fit([seg(left, 100, { sticky: true })], width, () => look.brush.fg("dim", " · "), undefined, right);
 }
 
+/** Column where the header's summary starts; `noteLine` indents under it so an error reads as part of the same row. */
+const summaryColumn = (tool: Builtin, icons: Config["icons"], pad: number): number => {
+	const icon = toolIcon(tool, icons);
+	return pad + 2 + (icon === "" ? 0 : 2) + tool.padEnd(5).length + 1;
+};
+
 /** The one-line error note under its header: the note arrives pre-painted by `errorNote`, so the only work here is cutting it to the width left of its indent, with `""` when nothing fits because bare indent spaces would render as a blank transcript line. The indent is the summary's start column, so an error reads as part of the same row rather than as a stray line. */
 export function noteLine(h: HeaderInput, note: string, width: number): string {
-	const icon = toolIcon(h.tool, h.icons);
-	const indent = h.pad + 2 + (icon === "" ? 0 : 2) + h.tool.padEnd(5).length + 1;
+	const indent = summaryColumn(h.tool, h.icons, h.pad);
 	const noteText = truncateToWidth(note, width - indent, "…");
 	return noteText === "" ? "" : `${" ".repeat(indent)}${noteText}`;
 }

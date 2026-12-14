@@ -33,6 +33,11 @@ test("row1: full render, unknown context, home dir, detached HEAD, no thinking, 
 	assert.equal(plain(r[3]!.text), `${GIT} main`);
 	assert.equal(r[3]!.w, 6);
 	assert.equal(row1Row().tail, undefined);
+	// A filesystem root has no basename; show the root path instead of an empty directory segment.
+	assert.equal(
+		row1Text({ ...row1In, cwd: "/" }),
+		`${MODEL}  GLM-5.4(high) ${CTX} █░░░░░░░░░ 13.8% ${DIR} / ${GIT} main`,
+	);
 });
 
 test("row1: context colors follow thresholds; a non-top thinking level uses the theme's own colorizer", () => {

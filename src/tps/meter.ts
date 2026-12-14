@@ -1,7 +1,7 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { type Color, visibleWidth } from "@earendil-works/pi-tui";
 import { NF } from "../text.ts";
-import { blockBrush, blockLift, plainBrush, powerline, tokenColor, tonal } from "../theme.ts";
+import { blockStyle, powerline, tokenColor } from "../theme.ts";
 import type { TpsView } from "./measure.ts";
 import { sparkline } from "./sparkline.ts";
 import { tierColor, tierOf, tpsNum } from "./tiers.ts";
@@ -50,10 +50,7 @@ export function tpsMeter(view: TpsView, opts: TpsMeterOptions, theme: Theme, spi
 	const last = view.spark.at(-1);
 	const base =
 		last !== undefined ? tierColor(tierOf(last), theme.appearance) : (tokenColor(theme, "accent") ?? surface);
-	const bg = surface && base ? tonal(base, surface, blockLift(theme.appearance)) : undefined;
-	const brush = bg ? blockBrush(theme, bg) : plainBrush(theme);
-	const pad = bg ? theme.style(" ", { bg }) : "";
-	const gap = bg ? pad : " ";
+	const { bg, brush, pad, gap } = blockStyle(theme, surface, base);
 	// Streaming shows the live rate (`--` before the first delta); idle shows the last completed sample.
 	const shown = view.streaming ? view.live : (last ?? 0);
 	const num = shown === null ? brush.fg("dim", "--".padStart(opts.numWidth)) : tpsNum(shown, theme, bg, opts.numWidth);

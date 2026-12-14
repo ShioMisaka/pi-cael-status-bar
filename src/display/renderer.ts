@@ -10,7 +10,7 @@ import {
 import type { Config } from "../config.ts";
 import { plainBrush, safeFg } from "../theme.ts";
 import type { Builtin } from "./classify.ts";
-import { callSummary, errorNote, type Look, metricsOf } from "./describe.ts";
+import { argsOf, callSummary, errorNote, type Look, metricsOf, resultTextOf } from "./describe.ts";
 import { type HeaderInput, headerLine, type Mark, noteLine } from "./layout.ts";
 
 // The runtime half of the display subsystem: for one built-in tool, `builtinRenderers` hands pi the renderer pair
@@ -82,28 +82,12 @@ class Rail implements Component {
 	}
 }
 
-/** Arguments that are not a plain object — still streaming, a string, an array — read as empty, the way `describe.ts` reads them. */
-// pi-lens-ignore: no-unknown-parameters, no-unsafe-dictionary-unknown — the arguments are the `unknown` pi handed the renderer; the bag is read field-by-field with runtime narrows, never trusted as a known shape.
-const argsOf = (args: unknown): Record<string, unknown> =>
-	// pi-lens-ignore: no-runtime-typeof, no-unsafe-dictionary-unknown — arguments arrive as the `unknown` pi hands the renderer; the runtime type is what says whether they can be read as fields.
-	typeof args === "object" && args !== null && !Array.isArray(args) ? (args as Record<string, unknown>) : {};
-
 /** How one raw argument value prints: a string shows raw, everything else as JSON — pi's own choice of text for argument values. */
 // pi-lens-ignore: no-unknown-parameters — the value is part of the `unknown` pi handed the renderer; there is no shape to parse before this check.
 const argText = (value: unknown): string => {
 	// pi-lens-ignore: no-runtime-typeof — the value is the `unknown` pi handed over; the runtime type is what picks raw text versus JSON.
 	if (typeof value !== "string") return JSON.stringify(value) ?? String(value);
 	return value.replace(/\t/g, "   ").replace(/\r/g, "");
-};
-
-/** Whether one result block is a text block carrying string text — the only blocks the raw expanded view reads. */
-// pi-lens-ignore: no-unknown-parameters — result blocks are the `unknown` pi handed the renderer; a text block is the only shape this view reads.
-const isTextBlock = (block: unknown): block is { text: string } => {
-	// pi-lens-ignore: no-runtime-typeof — the block is the `unknown` pi handed over; the runtime type is what says a block is an object at all.
-	if (typeof block !== "object" || block === null) return false;
-	if ((block as { type?: unknown }).type !== "text") return false;
-	// pi-lens-ignore: no-runtime-typeof — the same unknown block's text field; only a string text renders.
-	return typeof (block as { text?: unknown }).text === "string";
 };
 
 /** pi's `formatToolCallWithArgs` in its expanded form, stood in for when no base renderer exists: the title, then every argument as an indented `key: value` line, wrapped at the width. */
@@ -122,15 +106,10 @@ const fallbackCall = (tool: Builtin, args: unknown, look: Look): Component => ({
 });
 
 /** The raw result text in `toolOutput`, stood in for when no base renderer exists: what pi's own renderers start from. */
-// pi-lens-ignore: no-unknown-parameters — the result is the `unknown` pi handed the renderer; `isTextBlock` is the decode.
+// pi-lens-ignore: no-unknown-parameters — the result is the `unknown` pi handed the renderer; `resultTextOf` is the decode.
 const fallbackResult = (result: unknown, look: Look): Component => ({
 	render: (width) => {
-		const content = (result as { content?: unknown } | undefined)?.content;
-		if (!Array.isArray(content)) return [];
-		const text = content
-			.filter((b) => isTextBlock(b))
-			.map((b) => b.text)
-			.join("\n");
+		const text = resultTextOf(result);
 		return text === ""
 			? []
 			: text.split("\n").flatMap((line) => wrapTextWithAnsi(look.brush.fg("toolOutput", line), width));

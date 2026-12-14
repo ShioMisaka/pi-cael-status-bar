@@ -10,8 +10,8 @@ export interface BranchEntryLike {
 	message?: { role?: string; stopReason?: string; content?: unknown };
 }
 
-/** Flattens a pi message content into plain text: a bare string passes through, and text parts join with "\n". */
-function textOf(content: unknown): string {
+/** Flattens a pi message content into plain text: a bare string passes through, and text parts join with `sep`. */
+export function contentText(content: unknown, sep = "\n"): string {
 	if (typeof content === "string") return content;
 	if (!Array.isArray(content)) return "";
 	const parts: string[] = [];
@@ -25,7 +25,7 @@ function textOf(content: unknown): string {
 			parts.push((part as { text: string }).text);
 		}
 	}
-	return parts.join("\n");
+	return parts.join(sep);
 }
 
 /** Total characters a set of messages contributes to the request; the budget arithmetic keys on this. */
@@ -58,7 +58,7 @@ export function recentTurns(
 		if (role === "user") {
 			// A user message with no pending reply is an unfinished turn at the tail, not history.
 			if (pending !== undefined) {
-				const text = textOf(content);
+				const text = contentText(content);
 				// A blank half would send the model an empty-side turn, so the pair must both speak.
 				if (text.trim().length > 0 && pending.trim().length > 0) {
 					newestFirst.push([
@@ -73,7 +73,7 @@ export function recentTurns(
 		if (role === "assistant") {
 			if (stopReason === "aborted" || stopReason === "error") break;
 			// Anything other than "stop" is an intermediate tool-call reply that never stands alone.
-			if (stopReason === "stop") pending = textOf(content);
+			if (stopReason === "stop") pending = contentText(content);
 		}
 		// toolResult (and any other role) carries no prose the model needs.
 	}

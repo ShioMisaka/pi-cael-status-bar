@@ -3,6 +3,7 @@
 // No I/O and no dependency on pi, so every rule is unit-tested directly and the notification copy
 // the wiring task shows is assembled nowhere else.
 
+import { contentText } from "./context.ts";
 import { cleanOutput, DRAFT_MAX } from "./prompt.ts";
 
 /** The slice of a completed model call the flow reasons about, independent of pi's message types. */
@@ -94,15 +95,6 @@ export function doneLine(elapsedMs: number, turnCount: number, chars: number): s
 
 export type Outcome = { type: "apply"; text: string } | { type: "skip"; message: string };
 
-// Providers split one reply across several parts and reasoning models interleave non-text blocks
-// among them, so the prompt text is every text part concatenated in order.
-function textOf(content: EnhanceReply["content"]): string {
-	return content
-		.filter((part) => part.type === "text")
-		.map((part) => part.text ?? "")
-		.join("");
-}
-
 /**
  * Names the ending of an enhancement attempt. A caller-reported `failure` reason — a rejected model
  * call's cleaned message, or "error" when it had none — outranks whatever the reply carries: the
@@ -120,7 +112,9 @@ export function outcome(reply: EnhanceReply | undefined, draft: string, failure:
 		return { type: "skip", message: `Prompt enhancement failed (${stopReason})` };
 	// A missing reply with no failure is a caller bug, but reporting it as an empty response keeps
 	// the flow from ever crashing on the way to a notification.
-	const text = reply === undefined ? "" : cleanOutput(textOf(reply.content), draft);
+	// Providers split one reply across several parts and reasoning models interleave non-text blocks
+	// among them, so every text part concatenates in order with no separator.
+	const text = reply === undefined ? "" : cleanOutput(contentText(reply.content, ""), draft);
 	if (text.length === 0) return { type: "skip", message: "Prompt enhancement failed (empty response)" };
 	return { type: "apply", text };
 }
