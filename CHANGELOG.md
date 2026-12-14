@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-14
+
 ### Added
 
 - Compact tool rows (`src/display/`): pi's eight built-in tools each render as one line in the transcript with what they did and how long they took, and expand to pi's own rendering behind a left rail; every other tool is left exactly as pi draws it. `piPrism.display.tools` (`"compact"` / `"off"`) turns it on or off, and adds a `display` row to the `/prism` card.
