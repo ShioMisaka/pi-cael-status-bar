@@ -14,17 +14,15 @@ export interface AttentionState {
 	mark: Mark | null;
 	/** Stop reason of the latest assistant message in the current run. */
 	lastStopReason: string | undefined;
-	/** Identifiers of active background subagents and workflows suppressing alerts. */
-	running: Set<string>;
 }
 
 export function initialState(): AttentionState {
-	return { mark: null, lastStopReason: undefined, running: new Set() };
+	return { mark: null, lastStopReason: undefined };
 }
 
 /** Matches pi's own window title format (`π - <name> - <dir>`, or `π - <dir>` without a session name). */
 export function baseTitle(sessionName: string | undefined, cwd: string): string {
-	const dir = basename(cwd);
+	const dir = basename(cwd) || cwd;
 	return sessionName ? `π - ${sessionName} - ${dir}` : `π - ${dir}`;
 }
 
@@ -49,29 +47,14 @@ export function noteAssistantStopReason(state: AttentionState, role: string, sto
 	state.lastStopReason = stopReason;
 }
 
-/** Tracks an active background subagent or workflow; undefined ids are ignored at the event-bus boundary. */
-export function noteSubagentStarted(state: AttentionState, id: string | undefined): void {
-	if (id !== undefined) state.running.add(id);
-}
-
-/** Removes a finished (completed or failed) background subagent or workflow from the active set. */
-export function noteSubagentFinished(state: AttentionState, id: string | undefined): void {
-	if (id !== undefined) state.running.delete(id);
-}
-
-/** Clears all tracked background subagents/workflows (on `subagents:disposed` or manual reset). */
-export function noteSubagentsDisposed(state: AttentionState): void {
-	state.running.clear();
-}
-
 export type SettledAction = { type: "none" } | { type: "alert"; mark: Mark };
 
 /**
  * Decides what to do on `agent_settled`: an Esc abort or any active background subagent/workflow suppresses
  * the alert; otherwise the last assistant `error` stop reason triggers `"error"`, and everything else `"done"`.
  */
-export function settle(state: AttentionState, aborted: boolean): SettledAction {
-	if (aborted || state.running.size > 0) return { type: "none" };
+export function settle(state: AttentionState, aborted: boolean, busy = false): SettledAction {
+	if (aborted || busy) return { type: "none" };
 	return { type: "alert", mark: state.lastStopReason === "error" ? "error" : "done" };
 }
 

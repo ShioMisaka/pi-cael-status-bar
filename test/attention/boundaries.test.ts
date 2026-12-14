@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const RUNTIME_FILES = new Set(["controller.ts", "index.ts"]);
-const RUNTIME_SHARED = new Set(["../config.ts", "../timers.ts"]);
+const RUNTIME_SHARED = new Set(["../agents.ts", "../config.ts", "../timers.ts"]);
 
 test("attention/: pure files import only sibling files; controller/index may also import shared config and timers", () => {
 	const dir = fileURLToPath(new URL("../../src/attention/", import.meta.url));

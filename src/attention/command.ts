@@ -21,9 +21,10 @@ export function formatVolume(volume: number): string {
 export function formatAttentionStatus(
 	cfg: { enabled: boolean; sound: boolean; volume: number; title: boolean },
 	state: AttentionState,
+	runningSubagents: number,
 ): string {
 	const soundText = cfg.sound ? `on (${formatVolume(cfg.volume)})` : "off";
-	return `attention: ${cfg.enabled ? "on" : "off"} · sound: ${soundText} · title: ${cfg.title ? "on" : "off"} · mark: ${state.mark ?? "none"} · subagents: ${state.running.size}`;
+	return `attention: ${cfg.enabled ? "on" : "off"} · sound: ${soundText} · title: ${cfg.title ? "on" : "off"} · mark: ${state.mark ?? "none"} · subagents: ${runningSubagents}`;
 }
 
 /** Parses tokens following `/prism attention` into a typed command action. */

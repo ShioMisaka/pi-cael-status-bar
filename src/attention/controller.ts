@@ -1,6 +1,7 @@
-// Stateful runtime controller for attention alerts, tab-title marks, subagent tracking and `/prism attention`.
+// Stateful runtime controller for attention alerts, tab-title marks and `/prism attention`.
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { AgentTracker } from "../agents.ts";
 import type { AttentionConfig } from "../config.ts";
 import type { TimerHandle, Timers } from "../timers.ts";
 import { formatAttentionStatus, formatVolume, parseAttentionCommand } from "./command.ts";
@@ -10,9 +11,6 @@ import {
 	initialState,
 	type Mark,
 	noteAssistantStopReason,
-	noteSubagentFinished,
-	noteSubagentStarted,
-	noteSubagentsDisposed,
 	type SoundKind,
 	settle,
 	titleFor,
@@ -31,6 +29,7 @@ interface AttentionControllerDeps {
 	pi: Pick<ExtensionAPI, "getSessionName" | "events">;
 	timers: Timers;
 	io: AttentionIO;
+	agents: AgentTracker;
 	getCtx: () => ExtensionContext | undefined;
 	getConfig: () => AttentionConfig;
 	setConfig: (next: AttentionConfig) => void;
@@ -41,12 +40,6 @@ interface AttentionController {
 	resolveConfig(loaded: AttentionConfig, cwd: string): AttentionConfig;
 	/** Clears an active tab dot when updated config disables attention or title marks. */
 	syncConfig(): void;
-	/**
-	 * Splits the tracked background set into plain agents and workflows: the set holds background agents,
-	 * workflows and the agents a workflow owns. A foreground `Agent` call never emits `subagents:created`
-	 * and is already on the row as a running tool.
-	 */
-	active(): { agents: number; workflows: number };
 	/** Clears any active dot, cancels pending rename timer, and resets attention state (session_start / session_shutdown). */
 	reset(): void;
 	onAgentStart(): void;
@@ -57,21 +50,6 @@ interface AttentionController {
 }
 
 export type { AttentionController, AttentionControllerDeps };
-
-/** Extracts a string `id` at the untyped `pi.events` bus boundary. */
-// pi-lens-ignore: no-unknown-parameters
-function eventIdOf(data: unknown): string | undefined {
-	const id = (data as { id?: unknown } | null | undefined)?.id;
-	// pi-lens-ignore: no-runtime-typeof
-	return typeof id === "string" ? id : undefined;
-}
-
-/** Prefixes workflow ids so they cannot collide with subagent ids in the running set. */
-const WORKFLOW_PREFIX = "workflow:";
-
-function workflowKey(id: string | undefined): string | undefined {
-	return id === undefined ? undefined : `${WORKFLOW_PREFIX}${id}`;
-}
 
 /** Copies one persisted global key onto `target` unless the project `.pi/settings.json` overrides that key. */
 function pickPersistedKey<K extends keyof AttentionConfig>(
@@ -100,7 +78,7 @@ function applyPersistedAttention(loaded: AttentionConfig, io: AttentionIO, cwd: 
 }
 
 export function createAttention(deps: AttentionControllerDeps): AttentionController {
-	const { pi, timers, io, getCtx, getConfig, setConfig } = deps;
+	const { pi, timers, io, agents, getCtx, getConfig, setConfig } = deps;
 	let state = initialState();
 	// Process-lifetime flag: only flips after a successful write to global settings.json and is intentionally not
 	// cleared on session_start, because pi only refreshes its in-memory settings snapshot on full `/reload`.
@@ -145,13 +123,6 @@ export function createAttention(deps: AttentionControllerDeps): AttentionControl
 		c.ui.notify(`${summary} (failed to save: ${res.reason}; applied for this session only)`, "warning");
 	};
 
-	// pi-subagents event bus: background subagents and workflows suppress alerts until they settle.
-	pi.events.on("subagents:workflow_started", (data) => noteSubagentStarted(state, workflowKey(eventIdOf(data))));
-	pi.events.on("subagents:workflow_settled", (data) => noteSubagentFinished(state, workflowKey(eventIdOf(data))));
-	pi.events.on("subagents:created", (data) => noteSubagentStarted(state, eventIdOf(data)));
-	pi.events.on("subagents:completed", (data) => noteSubagentFinished(state, eventIdOf(data)));
-	pi.events.on("subagents:failed", (data) => noteSubagentFinished(state, eventIdOf(data)));
-	pi.events.on("subagents:disposed", () => noteSubagentsDisposed(state));
 	// @juicesharp/rpiv-ask-user-question emits this stable event when a questionnaire awaits user input.
 	pi.events.on("rpiv:ask-user:prompt", () => playAlert("question"));
 
@@ -161,19 +132,11 @@ export function createAttention(deps: AttentionControllerDeps): AttentionControl
 			const cfg = getConfig();
 			if ((!cfg.enabled || !cfg.title) && state.mark !== null) showMark(null);
 		},
-		active: () => {
-			let agents = 0;
-			let workflows = 0;
-			for (const key of state.running) {
-				if (key.startsWith(WORKFLOW_PREFIX)) workflows++;
-				else agents++;
-			}
-			return { agents, workflows };
-		},
 		reset: () => {
 			if (state.mark !== null) showMark(null);
 			else stopTitleTimer();
 			state = initialState();
+			agents.clear();
 		},
 		onAgentStart: () => {
 			if (beginRun(state)) showMark(null);
@@ -184,7 +147,7 @@ export function createAttention(deps: AttentionControllerDeps): AttentionControl
 		onAgentSettled: (aborted, c) => {
 			const cfg = getConfig();
 			if (!cfg.enabled || !isTui(c)) return;
-			const action = settle(state, aborted);
+			const action = settle(state, aborted, agents.busy());
 			if (action.type !== "alert") return;
 			playAlert(action.mark);
 			if (cfg.title) showMark(action.mark);
@@ -206,7 +169,7 @@ export function createAttention(deps: AttentionControllerDeps): AttentionControl
 			const cfg = getConfig();
 			switch (action.type) {
 				case "status":
-					c.ui.notify(formatAttentionStatus(cfg, state), "info");
+					c.ui.notify(formatAttentionStatus(cfg, state, agents.total()), "info");
 					return;
 				case "query_volume":
 					c.ui.notify(`attention volume: ${formatVolume(cfg.volume)}`, "info");
@@ -222,7 +185,7 @@ export function createAttention(deps: AttentionControllerDeps): AttentionControl
 				case "clear":
 					showMark(null);
 					// Reset tracked background tasks as an escape hatch if a completion bus event was dropped.
-					noteSubagentsDisposed(state);
+					agents.clear();
 					c.ui.notify("attention cleared (dot and subagent count reset)", "info");
 					return;
 				case "error":

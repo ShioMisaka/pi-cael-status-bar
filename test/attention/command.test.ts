@@ -58,13 +58,12 @@ test("command: formatVolume and formatAttentionStatus format muted and active st
 	assert.equal(formatVolume(75), "75%");
 	const state = initialState();
 	state.mark = "done";
-	state.running.add("s1");
 	assert.equal(
-		formatAttentionStatus({ enabled: true, sound: true, volume: 0, title: false }, state),
+		formatAttentionStatus({ enabled: true, sound: true, volume: 0, title: false }, state, 1),
 		"attention: on · sound: on (0% (muted)) · title: off · mark: done · subagents: 1",
 	);
 	assert.equal(
-		formatAttentionStatus({ enabled: false, sound: false, volume: 80, title: true }, initialState()),
+		formatAttentionStatus({ enabled: false, sound: false, volume: 80, title: true }, initialState(), 0),
 		"attention: off · sound: off · title: on · mark: none · subagents: 0",
 	);
 });

@@ -5,9 +5,6 @@ import {
 	beginRun,
 	initialState,
 	noteAssistantStopReason,
-	noteSubagentFinished,
-	noteSubagentStarted,
-	noteSubagentsDisposed,
 	parseVolume,
 	settle,
 	titleFor,
@@ -17,6 +14,9 @@ test("decision: baseTitle formats pi title with and without a session name", () 
 	assert.equal(baseTitle(undefined, "/home/me/proj"), "π - proj");
 	assert.equal(baseTitle("", "/home/me/proj"), "π - proj");
 	assert.equal(baseTitle("refactor", "/home/me/proj"), "π - refactor - proj");
+	// A filesystem root has no basename; keep the root path instead of a blank title segment.
+	assert.equal(baseTitle(undefined, "/"), "π - /");
+	assert.equal(baseTitle("refactor", "/"), "π - refactor - /");
 });
 
 test("decision: titleFor prepends 🟢 / 🔴 and returns base unchanged for null", () => {
@@ -52,40 +52,17 @@ test("decision: noteAssistantStopReason records assistant messages only and keep
 	assert.equal(state.lastStopReason, "stop");
 });
 
-test("decision: settle suppresses when aborted or subagents are running; otherwise alerts error or done", () => {
+test("decision: settle suppresses when aborted or background work is busy; otherwise alerts error or done", () => {
 	const state = initialState();
 	assert.deepEqual(settle(state, false), { type: "alert", mark: "done" });
 
 	noteAssistantStopReason(state, "assistant", "error");
 	assert.deepEqual(settle(state, false), { type: "alert", mark: "error" });
 	assert.deepEqual(settle(state, true), { type: "none" });
-
-	noteSubagentStarted(state, "sub-1");
-	assert.deepEqual(settle(state, false), { type: "none" });
-
-	noteSubagentFinished(state, "sub-1");
+	assert.deepEqual(settle(state, false, true), { type: "none" });
 	assert.deepEqual(settle(state, false), { type: "alert", mark: "error" });
 	// settle must not mutate state directly.
 	assert.equal(state.mark, null);
-});
-
-test("decision: subagent tracking ignores undefined ids, tracks multiple ids independently, and clears on disposed", () => {
-	const state = initialState();
-	noteSubagentStarted(state, undefined);
-	assert.equal(state.running.size, 0);
-
-	noteSubagentStarted(state, "a");
-	noteSubagentStarted(state, "workflow:w1");
-	assert.equal(state.running.size, 2);
-
-	noteSubagentFinished(state, undefined);
-	noteSubagentFinished(state, "a");
-	assert.equal(state.running.size, 1);
-	assert.deepEqual(settle(state, false), { type: "none" });
-
-	noteSubagentsDisposed(state);
-	assert.equal(state.running.size, 0);
-	assert.deepEqual(settle(state, false), { type: "alert", mark: "done" });
 });
 
 test("decision: parseVolume accepts 0–100 integers with optional trailing % and rejects everything else", () => {
