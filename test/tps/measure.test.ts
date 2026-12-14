@@ -146,6 +146,32 @@ test("Tps.beat: a stall after the first delta is no reason to doubt the message 
 	assert.equal(t.end(200, 5200), 40);
 });
 
+test("Tps.beat: each timer keeps its own baseline, so a late slow tick cannot mask a fast timer's stall", () => {
+	const t = new Tps(5);
+	t.beginRun(1000);
+	t.beat(1200, 1000); // slow timer on time
+	t.armTimer(200, 1800); // fast timer reports its own baseline
+	// The loop is blocked for 800 ms: the slow tick lands first and looks on time for its 1 s period,
+	// while the fast timer's 800 ms gap still proves the block.
+	t.beat(2600, 1000);
+	t.beat(2600, 200);
+	t.start(2700);
+	t.delta(400, 2900);
+	assert.equal(t.live(3000), null, "a suspect message reads --");
+	assert.equal(t.end(100, 4000), undefined, "and is not recorded");
+});
+
+test("Tps.armTimer: a newly started timer begins from its own start time instead of inheriting the run baseline", () => {
+	const t = new Tps(5);
+	t.beginRun(1000);
+	t.armTimer(200, 5000); // the fast timer starts long after the run baseline
+	t.beat(5200, 200); // its first tick is on time from that baseline, not a 4.2 s stall
+	t.start(5300);
+	t.delta(400, 5500);
+	assert.equal(t.live(5900), 250);
+	assert.equal(t.end(100, 6500), 100);
+});
+
 test("Tps.beginRun re-baselines the heartbeat, so the first tick of a run after a long idle is not a stall", () => {
 	const t = new Tps(5);
 	t.beat(1000, 1000);

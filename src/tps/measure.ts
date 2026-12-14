@@ -38,8 +38,8 @@ export class Tps {
 	private recorded = 0;
 	private sorted: number[] = [];
 	private sortedAt = -1;
-	/** The last heartbeat tick from a footer timer; `0` until the first beat, which only sets the baseline. */
-	private lastBeat = 0;
+	/** Per-period baselines: a late 1 s tick must not reset the 200 ms timer's gap and hide a blocked loop. */
+	private heartbeat: { baseline: number; periods: Map<number, number> } | undefined;
 	/** When the loop last resumed from a stall; `0` once no pending stall can taint a first delta. */
 	private stalledAt = 0;
 	/** The running message's first delta landed right after a stall, so everything measured from it describes the block, not the model. */
@@ -64,27 +64,36 @@ export class Tps {
 		this.sorted = [];
 		this.sortedAt = -1;
 		// A reset also forgets the heartbeat, so the first beat afterwards only sets a fresh baseline instead of reading a stale gap as a stall.
-		this.lastBeat = 0;
+		this.heartbeat = undefined;
 		this.stalledAt = 0;
 		this.suspect = false;
 	}
 
 	/** The first footer tick of a run re-baselines the heartbeat, so the gap across a long idle between runs is not read as a stall. */
 	beginRun(now: number): void {
-		this.lastBeat = now;
+		this.heartbeat = { baseline: now, periods: new Map() };
+	}
+
+	/** A timer that starts mid-run begins from its own start time, so an idle run baseline cannot look like a stall. */
+	armTimer(periodMs: number, now: number): void {
+		if (this.heartbeat === undefined) this.heartbeat = { baseline: now, periods: new Map() };
+		this.heartbeat.periods.set(periodMs, now);
 	}
 
 	/** One heartbeat from a footer timer: a tick late by more than its period plus the grace marks the loop as blocked, whether or not a message is streaming. */
 	beat(now: number, periodMs: number): void {
+		const hb = this.heartbeat;
 		// A first beat has no predecessor to measure a gap against, so it only sets the baseline.
-		if (this.lastBeat === 0) {
-			this.lastBeat = now;
+		if (hb === undefined) {
+			this.heartbeat = { baseline: now, periods: new Map([[periodMs, now]]) };
 			return;
 		}
-		const gap = now - this.lastBeat;
-		this.lastBeat = now;
+		// A timer whose first tick lands after the run baseline is measured against that baseline; after that,
+		// only its own period's previous tick counts, so a slower timer firing first cannot mask its lateness.
+		const previous = hb.periods.get(periodMs) ?? hb.baseline;
+		hb.periods.set(periodMs, now);
 		// The stall is recorded even while idle, because the message it will taint has not started yet.
-		if (gap > periodMs + STALL_GRACE_MS) this.stalledAt = now;
+		if (now - previous > periodMs + STALL_GRACE_MS) this.stalledAt = now;
 	}
 
 	start(now = Date.now()): void {

@@ -9,6 +9,27 @@ test("sparkline: empty → empty string", () => {
 	assert.equal(sparkline([], 12, T), "");
 });
 
+test("sparkline: len 0 or less renders nothing instead of throwing on a negative repeat count", () => {
+	assert.equal(sparkline([], 0, T, 50), "");
+	assert.equal(sparkline([1, 2], 0, T, 50), "");
+	assert.equal(sparkline([1, 2], -1, T), "");
+});
+
+test("sparkline: a theme missing the dim token still renders through the muted fallback", () => {
+	const noDim = {
+		...T,
+		getFgAnsi: (tok: string) => {
+			if (tok === "dim") throw new Error("missing dim");
+			return T.getFgAnsi(tok as Parameters<typeof T.getFgAnsi>[0]);
+		},
+		fg: (tok: string, s: string) => {
+			if (tok === "dim") throw new Error("missing dim");
+			return T.fg(tok as Parameters<typeof T.fg>[0], s);
+		},
+	} as typeof T;
+	assert.equal(plain(sparkline([40, 42], 3, noDim, 45)), "▁██");
+});
+
 test("sparkline: min–max normalizes over the window, dim-padded on the left, capped to len", () => {
 	assert.equal(plain(sparkline([40, 42, 45], 5, T)), "··▁▄█");
 	assert.equal(visibleWidth(sparkline([40, 42, 45], 5, T)), 5);

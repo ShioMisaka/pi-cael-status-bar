@@ -17,9 +17,22 @@ export function sparkline(
 	live?: number | null,
 	bg?: Color,
 ): string {
+	if (len <= 0) return "";
 	const hasLive = live !== undefined;
 	if (values.length === 0 && !hasLive) return "";
-	const key = `${values.join(",")}|${len}|${theme.appearance}|${theme.getColorMode()}|${theme.getFgAnsi("dim")}|${live}|${bg ? colorToHex(bg) : ""}`;
+	// A theme without `dim` must not throw while building the key: the brush falls back to `muted`, so the key does too.
+	const dimAnsi = (() => {
+		try {
+			return theme.getFgAnsi("dim");
+		} catch {
+			try {
+				return theme.getFgAnsi("muted");
+			} catch {
+				return "";
+			}
+		}
+	})();
+	const key = `${values.join(",")}|${len}|${theme.appearance}|${theme.getColorMode()}|${dimAnsi}|${live}|${bg ? colorToHex(bg) : ""}`;
 	if (sparkMemo.key === key) return sparkMemo.out;
 	const keep = Math.max(0, len - (hasLive ? 1 : 0));
 	const vals = keep === 0 ? [] : values.slice(-keep);
@@ -31,7 +44,7 @@ export function sparkline(
 	}
 	const range = max - min;
 	const brush = bg ? blockBrush(theme, bg) : plainBrush(theme);
-	let out = brush.fg("dim", "·".repeat(len - vals.length - (hasLive ? 1 : 0)));
+	let out = brush.fg("dim", "·".repeat(Math.max(0, len - vals.length - (hasLive ? 1 : 0))));
 	for (const v of vals) {
 		const level = range < 1e-6 ? (max > 0 ? 3 : 0) : Math.min(7, Math.max(0, Math.round(((v - min) / range) * 7)));
 		out += paintTps(BLOCKS[level]!, v, theme, bg);
