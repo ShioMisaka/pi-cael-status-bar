@@ -76,7 +76,11 @@ export function fit(
 	const widthR = (): number => rt.reduce((a, s, i) => a + s.w + (i > 0 ? visibleWidth(between(rt, i)) : 0), 0);
 	const at = (i: number): Seg => (i < list.length ? list[i]! : rt[i - list.length]!);
 	const minGap = (): number => (list.length > 0 && rt.length > 0 ? 1 : 0);
-	for (let guard = 0; guard < 64 && list.length > 0 && widthOf(list) + minGap() + widthR() > width; guard++) {
+	for (
+		let guard = 0;
+		guard < 64 && (list.length > 0 || rt.length > 0) && widthOf(list) + minGap() + widthR() > width;
+		guard++
+	) {
 		let idx = -1;
 		for (let i = 0; i < list.length + rt.length; i++) {
 			const s = at(i);
@@ -108,7 +112,8 @@ export function fit(
 	// Reached only when every right-group segment is sticky (no row does that) or the guard ran out: the loop sheds each non-sticky right segment first.
 	const bare = `${line}${" ".repeat(gap(""))}${rtText}`;
 	if (visibleWidth(bare) <= width) return bare;
-	return truncateToWidth(line, width, "…");
+	// A right-only row has no left text to truncate; cutting the empty left line would swallow the sticky right group.
+	return truncateToWidth(line === "" ? rtText : line, width, "…");
 }
 
 /** One status line: its segments, what joins them, and (for blocks) how it ends. */

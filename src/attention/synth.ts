@@ -2,9 +2,20 @@
 // Synthesizes 44.1 kHz mono 16-bit PCM WAV files lazily into a versioned cache under `os.tmpdir()`,
 // so the package ships no binary WAV assets, needs no Python, and never writes into its install directory.
 
-import { closeSync, mkdirSync, openSync, readSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	closeSync,
+	lstatSync,
+	mkdirSync,
+	openSync,
+	readSync,
+	renameSync,
+	rmSync,
+	type Stats,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import type { SoundKind } from "./decision.ts";
 
 export const SAMPLE_RATE = 44100;
@@ -118,7 +129,8 @@ export function encodeWav(samples: Float64Array, sampleRate: number = SAMPLE_RAT
 
 function isValidCachedWav(file: string, expectedBytes: number): boolean {
 	try {
-		if (statSync(file).size !== expectedBytes) return false;
+		const st = lstatSync(file);
+		if (!st.isFile() || st.size !== expectedBytes) return false;
 		const head = Buffer.alloc(12);
 		const fd = openSync(file, "r");
 		try {
@@ -134,9 +146,54 @@ function isValidCachedWav(file: string, expectedBytes: number): boolean {
 
 /** Default per-version, per-user temp cache directory for synthesized WAV files. */
 export function defaultCacheDir(): string {
-	// Include uid on POSIX so a shared /tmp directory cannot be pre-created by another local user.
+	// Include uid on POSIX; `ensurePrivateCacheDir` still verifies ownership and mode of every component below tmpdir.
 	const uid = process.getuid ? `u${process.getuid()}` : "default";
 	return join(tmpdir(), "pi-prism-sounds", `${SYNTH_VERSION}-${uid}`);
+}
+
+/**
+ * Creates and validates the cache directory one component at a time under tmpdir, rejecting symlinks,
+ * foreign owners and loose permissions so another local user cannot pre-create or redirect the cache.
+ */
+function ensurePrivateCacheDir(dir: string): boolean {
+	const tmp = resolve(tmpdir());
+	const abs = resolve(dir);
+	const underTmp = abs === tmp || abs.startsWith(`${tmp}${sep}`);
+	const parts: string[] = [];
+	if (underTmp) {
+		if (abs !== tmp) {
+			let cur = tmp;
+			for (const part of relative(tmp, abs).split(sep)) {
+				if (part === "") continue;
+				cur = join(cur, part);
+				parts.push(cur);
+			}
+		}
+	} else {
+		parts.push(abs);
+	}
+	const owned = typeof process.getuid === "function";
+	try {
+		if (!underTmp) mkdirSync(abs, { recursive: true, mode: 0o700 });
+		for (const part of parts) {
+			let st: Stats;
+			try {
+				st = lstatSync(part);
+			} catch (error) {
+				if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+				mkdirSync(part, { mode: 0o700 });
+				st = lstatSync(part);
+			}
+			if (!st.isDirectory()) return false;
+			if (owned) {
+				if (st.uid !== process.getuid!()) return false;
+				chmodSync(part, 0o700);
+			}
+		}
+		return true;
+	} catch {
+		return false;
+	}
 }
 
 /**
@@ -146,10 +203,10 @@ export function defaultCacheDir(): string {
 export function ensureSoundFile(kind: SoundKind, cacheDir: string = defaultCacheDir()): string | null {
 	const target = join(cacheDir, `${kind}.wav`);
 	const expected = expectedWavSize(kind);
+	if (!ensurePrivateCacheDir(cacheDir)) return null;
 	if (isValidCachedWav(target, expected)) return target;
 	const tmp = join(cacheDir, `.${kind}.wav.tmp.${process.pid}.${Date.now()}`);
 	try {
-		mkdirSync(cacheDir, { recursive: true, mode: 0o700 });
 		writeFileSync(tmp, encodeWav(renderSamples(kind)), { mode: 0o600 });
 		renameSync(tmp, target);
 		return target;

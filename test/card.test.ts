@@ -100,6 +100,24 @@ test("PrismCard: a value longer than the frame is truncated with an ellipsis ins
 	assert.ok(plain(lines[23]!).includes("…"));
 });
 
+test("PrismCard: widths below a two-column frame emit nothing wider than asked", () => {
+	const card = new PrismCard(DEFAULTS, T, "no samples yet", () => {});
+	for (const width of [0, 1]) {
+		const lines = card.render(width);
+		assert.ok(
+			lines.every((l) => visibleWidth(l) <= width),
+			`${width} columns: no line overflows`,
+		);
+	}
+});
+
+test("PrismCard: tier swatches keep the Slow sample at 20 and follow each tier's own boundary", () => {
+	const text = new PrismCard(DEFAULTS, T, "no samples yet", () => {}).render(80).map(plain);
+	assert.match(text[13]!, / 20\s*│$/u);
+	assert.match(text[14]!, / 40\s*│$/u);
+	assert.match(text[22]!, / 2000✦\s*│$/u);
+});
+
 test("PrismCard: honours the width pi hands it — a terminal narrower than 46 columns keeps its frame", () => {
 	const card = new PrismCard(DEFAULTS, T, "last 96 · μ 94 · p95 115", () => {});
 	for (const width of [2, 12, 30, 46, 80]) {

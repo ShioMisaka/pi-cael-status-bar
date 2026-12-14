@@ -114,6 +114,18 @@ test("fit: both groups shed in one order — lowest priority first across the ro
 	assert.equal(fit([seg("mm", 100, { sticky: true })], 6, " ", undefined, [t]), "mm min");
 });
 
+test("fit: a sticky right group alone is truncated to the width instead of vanishing when the left group sheds first", () => {
+	const alone = fit([], 2, " ", undefined, [seg("abcd", 1, { sticky: true })]);
+	assert.equal(plain(alone), "a…");
+	assert.equal(visibleWidth(alone), 2);
+	// The left non-sticky segment goes first, then the sticky right group truncates rather than disappearing.
+	const rightKept = fit([seg("Z", 1)], 2, " ", undefined, [seg("abcd", 5, { sticky: true })]);
+	assert.equal(plain(rightKept), "a…");
+	assert.equal(visibleWidth(rightKept), 2);
+	// A non-sticky right-only segment still sheds when it cannot fit.
+	assert.equal(fit([], 1, " ", undefined, [seg("xy", 1)]), "");
+});
+
 test("fit: the tail closes the left group before the gap and is given up only when nothing else can go", () => {
 	const tail = (_last: Seg): string => "]";
 	const a = seg("ab", 100, { sticky: true });

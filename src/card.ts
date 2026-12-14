@@ -5,9 +5,6 @@ import { paintTps, TIERS, tpsNum } from "./tps/index.ts";
 
 // ── /prism overlay ───────────────────────────────────────────────────────
 
-/** Sample speed shown per tier in the `/prism` card: the tier's lower bound (Slow uses 20 because `fmtTps(0)` would read `0.0`). */
-const TIER_SAMPLES = [20, 40, 70, 150, 200, 300, 500, 800, 1000, 2000] as const;
-
 /** Read-only info card shown through `ctx.ui.custom(…, { overlay: true })`; any key closes it. */
 export class PrismCard implements Component, Focusable {
 	readonly width = 46;
@@ -36,7 +33,9 @@ export class PrismCard implements Component, Focusable {
 	render(width: number): readonly string[] {
 		const th = this.theme;
 		// pi sizes the overlay from `width` (clamped to the terminal) and hands that back here: a narrow terminal keeps its frame.
-		const inner = Math.max(2, Math.min(this.width, width)) - 2;
+		const outer = Math.max(0, Math.min(this.width, width));
+		if (outer < 2) return [];
+		const inner = outer - 2;
 		// Pads to the frame, or truncates with an ellipsis when a value outgrows it.
 		const frame = (s: string): string => {
 			const room = inner - visibleWidth(s);
@@ -95,7 +94,8 @@ export class PrismCard implements Component, Focusable {
 		for (const [i, t] of TIERS.entries()) {
 			const next = TIERS[i + 1];
 			const range = next ? `${t.from}–${next.from - 1}` : `≥ ${t.from}`;
-			const v = TIER_SAMPLES[i]!;
+			// The tier's own lower bound; Slow starts at 0, so it uses 20 to avoid fmtTps(0) reading 0.0.
+			const v = t.from === 0 ? 20 : t.from;
 			lines.push(
 				frame(
 					` ${paintTps("██", v, th)} ${th.fg("text", t.label.padEnd(10))}${th.fg("muted", range.padEnd(10))}${tpsNum(v, th)}`,

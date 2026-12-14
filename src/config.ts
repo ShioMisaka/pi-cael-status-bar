@@ -86,6 +86,10 @@ type NumPath = keyof typeof RANGES;
 
 type Warnings = string[];
 
+/** Every settings warning names the full `piPrism.` path, whether the helper received a short or full one. */
+const configPath = (path: string): string =>
+	path === "piPrism" || path.startsWith("piPrism.") ? path : `piPrism.${path}`;
+
 /** `JSON.stringify` for warning messages, capped so a pathological value cannot flood the notify line. */
 function show(v: unknown): string {
 	const s = String(JSON.stringify(v));
@@ -95,7 +99,7 @@ function show(v: unknown): string {
 function obj(raw: unknown, path: string, warnings: Warnings): Record<string, unknown> {
 	if (raw === undefined) return {};
 	if (raw !== null && typeof raw === "object" && !Array.isArray(raw)) return raw as Record<string, unknown>;
-	warnings.push(`${path}: expected an object, got ${show(raw)}; ignored`);
+	warnings.push(`${configPath(path)}: expected an object, got ${show(raw)}; ignored`);
 	return {};
 }
 
@@ -103,20 +107,20 @@ function num(raw: unknown, path: NumPath, def: number, warnings: Warnings): numb
 	const [lo, hi] = RANGES[path];
 	if (typeof raw === "number" && Number.isInteger(raw) && raw >= lo && raw <= hi) return raw;
 	if (raw !== undefined)
-		warnings.push(`piPrism.${path}: expected an integer ${lo}–${hi}, got ${show(raw)}; using ${def}`);
+		warnings.push(`${configPath(path)}: expected an integer ${lo}–${hi}, got ${show(raw)}; using ${def}`);
 	return def;
 }
 
 function bool(raw: unknown, path: string, def: boolean, warnings: Warnings): boolean {
 	if (typeof raw === "boolean") return raw;
-	if (raw !== undefined) warnings.push(`${path}: expected a boolean, got ${show(raw)}; using ${def}`);
+	if (raw !== undefined) warnings.push(`${configPath(path)}: expected a boolean, got ${show(raw)}; using ${def}`);
 	return def;
 }
 
 /** Free-text settings (a model id, a prompt file path) accept any string; only a non-string falls back to empty. */
 function str(raw: unknown, path: string, warnings: Warnings): string {
 	if (typeof raw === "string") return raw;
-	if (raw !== undefined) warnings.push(`${path}: expected a string, got ${show(raw)}; using ""`);
+	if (raw !== undefined) warnings.push(`${configPath(path)}: expected a string, got ${show(raw)}; using ""`);
 	return "";
 }
 
@@ -129,7 +133,9 @@ function oneOf<T extends string>(
 ): T {
 	if ((allowed as readonly unknown[]).includes(raw)) return raw as T;
 	if (raw !== undefined)
-		warnings.push(`${path}: expected ${allowed.map((a) => `"${a}"`).join(" or ")}, got ${show(raw)}; using "${def}"`);
+		warnings.push(
+			`${configPath(path)}: expected ${allowed.map((a) => `"${a}"`).join(" or ")}, got ${show(raw)}; using "${def}"`,
+		);
 	return def;
 }
 

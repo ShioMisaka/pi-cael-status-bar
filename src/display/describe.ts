@@ -1,8 +1,8 @@
 import { isAbsolute, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { hyperlink } from "@earendil-works/pi-tui";
+import { hyperlink, stripTerminalSequences } from "@earendil-works/pi-tui";
 import type { Brush } from "../theme.ts";
-import type { Builtin } from "./classify.ts";
+import { type Builtin, isShell } from "./classify.ts";
 
 // The compact rows re-implement the slivers of pi's own renderers that name a call's arguments and count a result,
 // because this package never imports pi's values. pi's rules are the source of truth, applied to the `unknown` pi
@@ -18,6 +18,12 @@ export interface Look {
 
 const INVALID_ARG = "[invalid arg]";
 
+/** Tool args and errors come from the model or a command: flatten line breaks/tabs and strip ANSI and control/format characters so one value cannot break the single-line row. */
+const inlineText = (raw: string): string =>
+	stripTerminalSequences(raw)
+		.replace(/[\r\n\t]+/g, " ")
+		.replace(/\p{Cc}|\p{Cf}/gu, "");
+
 /** pi's `shortenHomePath`, over the look's home instead of the process's, so tests can pin the directory. */
 const shortenHome = (absolute: string, home: string): string => {
 	const fromHome = relative(home, absolute);
@@ -29,12 +35,12 @@ const shortenHome = (absolute: string, home: string): string => {
 export function pathText(raw: unknown, look: Look, empty = "..."): string {
 	// While the arguments stream there is no path yet, and an empty string means the model gave none; anything else
 	// non-string is a malformed call, which pi marks in the error colour.
-	if (raw === undefined || raw === null || raw === "") return look.brush.fg("dim", empty);
+	if (raw === undefined || raw === null || raw === "") return look.brush.fg("dim", inlineText(empty));
 	if (typeof raw !== "string") return look.brush.fg("error", INVALID_ARG);
 	const absolute = resolve(look.cwd, raw);
 	const fromCwd = relative(look.cwd, absolute);
 	const insideCwd = fromCwd !== "" && !fromCwd.startsWith("..") && !isAbsolute(fromCwd);
-	const painted = look.brush.fg("dim", insideCwd ? fromCwd : shortenHome(absolute, look.home));
+	const painted = look.brush.fg("dim", inlineText(insideCwd ? fromCwd : shortenHome(absolute, look.home)));
 	// The link always points at the absolute path, even when the visible label is shortened.
 	return look.hyperlinks ? hyperlink(painted, pathToFileURL(absolute).href) : painted;
 }
@@ -57,36 +63,36 @@ export function lineRange(offset: unknown, limit: unknown): string {
 }
 
 /** Arguments that are not a plain object — still streaming, a string, an array — read as empty. */
-const argsOf = (args: unknown): Record<string, unknown> =>
+export const argsOf = (args: unknown): Record<string, unknown> =>
 	typeof args === "object" && args !== null && !Array.isArray(args) ? (args as Record<string, unknown>) : {};
 
 const shellSummary = (a: Record<string, unknown>, look: Look): string => {
 	const command = typeof a.command === "string" ? a.command : "";
 	const lines = command.split("\n");
-	const parts = [look.brush.fg("dim", lines[0] ?? "")];
+	const parts = [look.brush.fg("dim", inlineText(lines[0] ?? ""))];
 	// The ⋯ stands in for the rest of a multi-line command, and pi shows a set timeout after it.
 	if (lines.length > 1) parts.push(` ${look.brush.fg("dim", "⋯")}`);
-	if (a.timeout != null) parts.push(` ${look.brush.fg("muted", `(timeout ${String(a.timeout)}s)`)}`);
+	if (a.timeout != null) parts.push(` ${look.brush.fg("muted", `(timeout ${inlineText(String(a.timeout))}s)`)}`);
 	return parts.join("");
 };
 
 const grepSummary = (a: Record<string, unknown>, look: Look): string => {
-	const pattern = typeof a.pattern === "string" ? a.pattern : "";
-	const glob = typeof a.glob === "string" && a.glob !== "" ? a.glob : "";
+	const pattern = typeof a.pattern === "string" ? inlineText(a.pattern) : "";
+	const glob = typeof a.glob === "string" && a.glob !== "" ? inlineText(a.glob) : "";
 	let text = look.brush.fg("dim", `/${pattern}/`) + look.brush.fg("dim", " in ") + pathText(a.path, look, ".");
 	if (glob) text += look.brush.fg("dim", ` (${glob})`);
-	if (a.limit != null) text += look.brush.fg("dim", ` limit ${String(a.limit)}`);
+	if (a.limit != null) text += look.brush.fg("dim", ` limit ${inlineText(String(a.limit))}`);
 	return text;
 };
 
 const searchSummary = (tool: "find" | "ls", a: Record<string, unknown>, look: Look): string => {
 	const head =
 		tool === "find"
-			? look.brush.fg("dim", typeof a.pattern === "string" ? a.pattern : "") +
+			? look.brush.fg("dim", typeof a.pattern === "string" ? inlineText(a.pattern) : "") +
 				look.brush.fg("dim", " in ") +
 				pathText(a.path, look, ".")
 			: pathText(a.path, look, ".");
-	return head + (a.limit != null ? look.brush.fg("dim", ` (limit ${String(a.limit)})`) : "");
+	return head + (a.limit != null ? look.brush.fg("dim", ` (limit ${inlineText(String(a.limit))})`) : "");
 };
 
 /** The one-line argument summary of a call: pi's collapsed header, with paths shortened so the row fits.
@@ -100,6 +106,7 @@ export function callSummary(tool: Builtin, args: unknown, look: Look): string {
 		case "bash":
 		case "powershell":
 			return shellSummary(a, look);
+		// shell cases stay explicit here so the switch still exhaustively narrows Builtin
 		case "read": {
 			const range = lineRange(a.offset, a.limit);
 			return pathText(a.file_path ?? a.path, look) + (range ? look.brush.fg("dim", range) : "");
@@ -130,14 +137,20 @@ export interface ResultLike {
 	details?: unknown;
 }
 
-/** The joined text of the result's text blocks; any other shape — no content, non-array, garbage blocks — reads as empty. */
-const textOf = (result: ResultLike | undefined): string => {
-	const content = result?.content;
+/** The joined text of a result's text blocks; any other shape — no content, non-array, garbage blocks — reads as empty. Shared by describe and the expanded fallback renderer. */
+export const resultTextOf = (result: unknown): string => {
+	const content = (result as { content?: unknown } | undefined)?.content;
 	if (!Array.isArray(content)) return "";
 	let text = "";
 	for (const block of content) {
-		if (typeof block === "object" && block !== null && block.type === "text" && typeof block.text === "string") {
-			text = text === "" ? block.text : `${text}\n${block.text}`;
+		if (
+			typeof block === "object" &&
+			block !== null &&
+			(block as { type?: unknown }).type === "text" &&
+			typeof (block as { text?: unknown }).text === "string"
+		) {
+			const part = (block as { text: string }).text;
+			text = text === "" ? part : `${text}\n${part}`;
 		}
 	}
 	return text;
@@ -169,7 +182,7 @@ const countLines = (text: string): number => {
 const truncatedWarning = (tool: Builtin, details: Record<string, unknown>, look: Look): string[] => {
 	const truncation = argsOf(details.truncation);
 	// A shell tool also cuts by saving the full output to a file — or trying to; both mean the row shows a cut.
-	const shell = tool === "bash" || tool === "powershell";
+	const shell = isShell(tool);
 	const cut =
 		Boolean(truncation.truncated) ||
 		(shell && (details.fullOutputPath !== undefined || details.fullOutputError !== undefined));
@@ -246,13 +259,13 @@ export function metricsOf(
 ): string[] {
 	const a = argsOf(args);
 	const details = argsOf(result?.details);
-	if (tool === "bash" || tool === "powershell") return shellMetrics(tool, textOf(result), isError, details, look);
+	if (isShell(tool)) return shellMetrics(tool, resultTextOf(result), isError, details, look);
 	// A failed read, write, edit, grep, find or ls has nothing to count: its text is the error message.
 	if (isError) return [];
 	let metrics: string[] = [];
 	switch (tool) {
 		case "read": {
-			const text = textOf(result);
+			const text = resultTextOf(result);
 			// A screenshot the terminal cannot show still deserves a marker where the line count would be.
 			metrics =
 				text === ""
@@ -273,7 +286,7 @@ export function metricsOf(
 		case "grep":
 		case "find":
 		case "ls":
-			metrics = countMetrics(tool, textOf(result), details, look);
+			metrics = countMetrics(tool, resultTextOf(result), details, look);
 			break;
 		default: {
 			// The switch is exhaustive over Builtin; this arm only keeps that check alive when a tool is added.
@@ -296,10 +309,10 @@ const STATUS_SENTENCES = [EXIT_CODE_SENTENCE, /^Command terminated without an ex
 
 /** The one-line error note: the first line of the error text that says something, in the error colour. */
 export function errorNote(tool: Builtin, result: ResultLike | undefined, look: Look): string {
-	const shell = tool === "bash" || tool === "powershell";
-	const lines = textOf(result)
+	const shell = isShell(tool);
+	const lines = resultTextOf(result)
 		.split("\n")
-		.map((line) => line.trim())
+		.map((line) => inlineText(line).trim())
 		.filter((line) => line !== "");
 	const first = lines.find((line) => !shell || !STATUS_SENTENCES.some((pattern) => pattern.test(line)));
 	if (first !== undefined) return look.brush.fg("error", first);

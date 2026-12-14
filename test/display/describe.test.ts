@@ -166,6 +166,23 @@ test("metricsOf and errorNote: a result with no content or garbage details yield
 	assert.equal(errorNote("bash", { content: [{ type: "text" }] }, LOOK), "");
 });
 
+test("callSummary, pathText and errorNote: tool-supplied text is flattened and stripped of terminal controls before a compact row paints it", () => {
+	assert.equal(
+		plain(callSummary("grep", { pattern: "\x1b[31mTODO\nFIXME\x1b[0m", path: "src" }, LOOK)),
+		"/TODO FIXME/ in src",
+	);
+	assert.equal(
+		plain(callSummary("find", { pattern: "*.ts\tnow", path: "", limit: "5\n6" }, LOOK)),
+		"*.ts now in . (limit 5 6)",
+	);
+	assert.equal(
+		plain(callSummary("bash", { command: "\x1b[32mecho hi\x1b[0m\nnext", timeout: 30 }, LOOK)),
+		"echo hi ⋯ (timeout 30s)",
+	);
+	assert.equal(plain(pathText("a\nb.ts", LOOK)), "a b.ts");
+	assert.equal(plain(errorNote("read", text("\x1b[31mboom\x07\u202E"), LOOK)), "boom");
+});
+
 test("errorNote: the first line that says something, bash's status sentences skipped", () => {
 	// pi appends the status sentence after the command's output, so an npm failure reads errors first.
 	assert.equal(

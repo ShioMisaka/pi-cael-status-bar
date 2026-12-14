@@ -26,6 +26,8 @@ export function isBuiltin(toolName: string): toolName is Builtin {
 	return (BUILT_INS as readonly string[]).includes(toolName);
 }
 
+export const isShell = (tool: Builtin): tool is "bash" | "powershell" => tool === "bash" || tool === "powershell";
+
 export function toolIcon(tool: Builtin, icons: Config["icons"]): string {
 	// Under ascii icons there is no glyph: the bold name alone leads the row.
 	return icons === "ascii" ? "" : glyph(TOOL_GLYPHS[tool]);

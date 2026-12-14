@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -85,6 +85,35 @@ test("synth: ensureSoundFile returns null without throwing when cacheDir is unwr
 		const blocker = join(dir, "not-a-dir");
 		writeFileSync(blocker, "x");
 		assert.equal(ensureSoundFile("question", join(blocker, "nested")), null);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("synth: ensureSoundFile rejects a symlinked cache directory instead of following it", {
+	skip: process.platform === "win32",
+}, () => {
+	const real = mkdtempSync(join(tmpdir(), "pi-prism-synth-real-"));
+	const holder = mkdtempSync(join(tmpdir(), "pi-prism-synth-link-"));
+	try {
+		const link = join(holder, "cache");
+		symlinkSync(real, link);
+		assert.equal(ensureSoundFile("done", link), null);
+	} finally {
+		rmSync(holder, { recursive: true, force: true });
+		rmSync(real, { recursive: true, force: true });
+	}
+});
+
+test("synth: ensureSoundFile tightens an existing cache directory to owner-only on POSIX", {
+	skip: process.platform === "win32",
+}, () => {
+	const dir = mkdtempSync(join(tmpdir(), "pi-prism-synth-mode-"));
+	try {
+		chmodSync(dir, 0o755);
+		const path = ensureSoundFile("done", dir);
+		assert.ok(path);
+		assert.equal(statSync(dir).mode & 0o777, 0o700);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
