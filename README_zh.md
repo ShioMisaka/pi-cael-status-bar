@@ -1,15 +1,15 @@
-# pi-prism-status-bar
+# pi-cael-status-bar
 
-为 [pi](https://pi.dev) 编码代理打造的三行状态栏：身份、本轮工具、运行时——自带**十档速度配色的 tokens/s 仪表**。
+为 [pi](https://pi.dev) 编码代理打造的三行状态栏：身份、本轮工具、运行时——自带**十档速度配色的 tokens/s 仪表**。它是 [Cael](https://github.com/ShioMisaka/pi-cael) 的状态栏那一半，单独也能用。
 
-[![CI](https://github.com/ShioMisaka/pi-prism-status-bar/actions/workflows/ci.yml/badge.svg)](https://github.com/ShioMisaka/pi-prism-status-bar/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/ShioMisaka/pi-prism-status-bar)](https://github.com/ShioMisaka/pi-prism-status-bar/releases)
+[![CI](https://github.com/ShioMisaka/pi-cael-status-bar/actions/workflows/ci.yml/badge.svg)](https://github.com/ShioMisaka/pi-cael-status-bar/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ShioMisaka/pi-cael-status-bar)](https://github.com/ShioMisaka/pi-cael-status-bar/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3ecf8e.svg)](LICENSE)
 [![Node ≥ 22.19](https://img.shields.io/badge/node-%E2%89%A5%2022.19-38bdf8.svg)](package.json)
-[![pi ≥ 1.7](https://img.shields.io/badge/pi-%E2%89%A5%201.7-2dd4bf.svg)](https://pi.dev)
+[![pi ≥ 1.10](https://img.shields.io/badge/pi-%E2%89%A5%201.10-2dd4bf.svg)](https://pi.dev)
 [![English](https://img.shields.io/badge/README-English-9b8cff.svg)](README.md)
 
-![深色终端中的 pi-prism-status-bar，流式输出中：第 1 行是彩虹色的 GLM-5.4 (max)、4.5% 的 context 条、目录与分支，tps 仪表贴在右边缘；第 2 行是本轮的工具调用；第 3 行是运行时统计](assets/status-bar-dark.png)
+![深色终端中的 pi-cael-status-bar，流式输出中：第 1 行是彩虹色的 GLM-5.4 (max)、4.5% 的 context 条、目录与分支，tps 仪表贴在右边缘；第 2 行是本轮的工具调用；第 3 行是运行时统计](assets/status-bar-dark.png)
 
 深色主题、色块样式、运行中。
 
@@ -20,24 +20,21 @@
 - **色块取自主题** —— 第 1 行以 powerline 色块绘制，色调来自主题，自动跟随明暗；`"style": "plain"` 回到纯文本。
 - **分支旁的工作区状态** —— `(+8 -8·?1)`，后台读取，在 pi 外面改文件也能看到。
 - **工具一目了然** —— 本轮调用按名称与成败分组（`✓` / `✗` / `◐` 带耗时）；运行中的工具始终显示。
-- **紧凑工具行** —— pi 的内置工具每个在对话里只占一行，行尾是它做了什么（`212 lines`、`+3 −1`、`14 matches`、`exit 1`）与耗时；ctrl+o 或点击该行可在左侧竖轨后展开 pi 自己的完整渲染。自带显示的工具——subagent 卡片、问卷、MCP 工具——保持原样。
 - **彩虹 thinking 等级** —— 模型支持的最高档以粗体彩虹绘制。
-- **跨平台完成提醒（Attention）** —— 任务停稳时播放纯代码合成提示音（完成 / 出错 / 提问）并在标签页标题前加圆点（`🟢` / `🔴`），后台 subagent 或 workflow 运行期间自动抑制，零外部依赖、零路径配置。
-- **提示词增强** —— `Alt+E` 将编辑器草稿就地改写成更清晰的提示词，可附带最近对话作参考；撤销即可恢复原草稿。
-- **`/prism`** —— 配置摘要、真实配色的速度分级表、最近一条消息的数字；`on` / `off` / `reload` / `attention ...` / `enhance [status]`。
+- **`/cael:status-bar`** —— 配置摘要、真实配色的速度分级表、最近一条消息的数字；`on` / `off` / `reload` / `attention ...` / `enhance [status]`。
 - **无需 Nerd Font** —— `"icons": "ascii"`。
 
 ## 安装
 
 ```bash
-pi install git:github.com/ShioMisaka/pi-prism-status-bar
+pi install git:github.com/ShioMisaka/pi-cael-status-bar
 ```
 
-只想试一次、不写入设置：`pi -e git:github.com/ShioMisaka/pi-prism-status-bar`。
+只想试一次、不写入设置：`pi -e git:github.com/ShioMisaka/pi-cael-status-bar`。
 
-不带 ref 的源跟随默认分支，`pi update --extensions` 会拉到新提交；想钉住某个版本，加上它的 tag：`pi install git:github.com/ShioMisaka/pi-prism-status-bar@v0.4.0`。
+不带 ref 的源跟随默认分支，`pi update --extensions` 会拉到新提交；想钉住某个版本，加上它的 tag：`pi install git:github.com/ShioMisaka/pi-cael-status-bar@v0.4.0`。
 
-需要 pi ≥ 1.7（已在 1.7.0 验证）、Node ≥ 22.19.0、`git` 在 `PATH` 上（安装需要，分支与工作区状态也需要）；默认图标需要 [Nerd Font](https://www.nerdfonts.com/) **v3**（或设置 `"icons": "ascii"`）。不要与其他 footer 扩展（pi-statusline、pi-footer 等）同时启用——后调用 `setFooter` 的生效。
+需要 pi ≥ 1.10（已在 1.10.0 验证）、Node ≥ 22.19.0、`git` 在 `PATH` 上（安装需要，分支与工作区状态也需要）；默认图标需要 [Nerd Font](https://www.nerdfonts.com/) **v3**（或设置 `"icons": "ascii"`）。不要与其他 footer 扩展（pi-statusline、pi-footer 等）同时启用——后调用 `setFooter` 的生效。
 
 ## 显示内容
 
@@ -91,126 +88,71 @@ pi install git:github.com/ShioMisaka/pi-prism-status-bar
 
 ## 配置
 
-配置写在 `~/.pi/agent/settings.json`（或项目级 `.pi/settings.json`）的 `piPrism` 下，所有键可选；非法值回退默认，并合并为一条警告提示；未知键静默忽略。成对阈值顺序颠倒（`context.warn` 高于 `danger`、`cache.good` 低于 `ok`）时回退默认一对，并给出警告。
+设置放在 `~/.pi/agent/settings.json` 的 `cael.statusBar` 下；项目受信任后也可以放在项目的 `.pi/settings.json` 里（项目的值优先）。每个键都可省略；非法值回退默认，并合并成一条警告。两对阈值要保持顺序——`context.warn` 不能高于 `context.danger`，`cache.ok` 不能高于 `cache.good`——顺序颠倒时两者都退回默认值。
 
-```json
-{
-  "piPrism": {
-    "enabled": true,
-    "icons": "nerd",
-    "style": "blocks",
-    "context": { "warn": 50, "danger": 80, "barWidth": 10 },
-    "cache": { "good": 80, "ok": 50 },
-    "tools": { "maxGroups": 4 },
-    "tps": { "enabled": true, "sparkline": 12, "stats": "both" },
-    "display": { "tools": "compact", "thinking": true },
-    "attention": { "enabled": true, "sound": true, "volume": 100, "title": true },
-    "enhance": {
-      "enabled": true,
-      "model": "",
-      "thinking": "lowest",
-      "context": { "enabled": true, "turns": 3, "maxChars": 8000 },
-      "systemPrompt": "",
-      "promptFile": ""
-    }
-  }
-}
-```
+下面的表格由插件自己的声明表生成；装了 [Cael](https://github.com/ShioMisaka/pi-cael) 时，同一张表驱动它的设置面板，可以在面板里改这些设置。
 
-| 键 | 默认 | 范围 | 含义 |
-| --- | --- | --- | --- |
-| `enabled` | `true` | boolean | `false` 恢复 pi 原生 footer（与 `attention.enabled` 相互独立） |
-| `icons` | `"nerd"` | `"nerd"` \| `"ascii"` | `ascii` 无需 Nerd Font |
-| `style` | `"blocks"` | `"blocks"` \| `"plain"` | 第 1 行为带 powerline 分隔的色块，或纯文本（`ascii` 图标下始终纯文本） |
-| `context.warn` / `context.danger` | 50 / 80 | 0–100 | 进度条变色阈值（%，warn ≤ danger） |
-| `context.barWidth` | 10 | 3–20 | 进度条格数 |
-| `cache.good` / `cache.ok` | 80 / 50 | 0–100 | 命中率变色阈值（%，ok ≤ good） |
-| `tools.maxGroups` | 4 | 1–10 | 折叠为 `+N` 前显示的分组数 |
-| `tps.enabled` | `true` | boolean | 关闭测量与 tps 段 |
-| `tps.sparkline` | 12 | 0–24 | 迷你图格数（`0` = 不显示柱图） |
-| `tps.stats` | `"both"` | `"both"` \| `"mu"` \| `"p95"` \| `"none"` | 数字后跟的全会话统计 |
-| `display.tools` | `"compact"` | `"compact"` \| `"off"` | pi 内置工具在对话里显示为单行工具行；`off` 恢复 pi 原生渲染（与 `enabled` 相互独立） |
-| `display.thinking` | `true` | boolean | 模型流式输出 thinking 时，输入框的工作状态显示为 `Thinking… Ns`（与 `enabled` 相互独立） |
-| `attention.enabled` | `true` | boolean | 完成提醒总开关（与 `enabled` 相互独立） |
-| `attention.sound` | `true` | boolean | 是否播放完成 / 出错 / 提问提示音 |
-| `attention.volume` | 100 | 0–100 | 提示音音量百分比（`0` = 静音） |
-| `attention.title` | `true` | boolean | 是否在终端标签页标题前显示 `🟢`（完成）或 `🔴`（出错） |
-| `enhance.enabled` | `true` | boolean | 提示词增强总开关（与 `enabled` 相互独立） |
-| `enhance.model` | `""` | string | 专用模型的 `provider/modelId`；留空 = 当前会话模型；未知 id 回退当前模型并给出警告 |
-| `enhance.thinking` | `"lowest"` | `lowest` 或 pi 的 thinking 档位 | 请求的推理深度；`lowest` 为模型支持的最低档（可关闭推理的模型为 `off`） |
-| `enhance.context.enabled` | `true` | boolean | 是否随请求附带最近对话 |
-| `enhance.context.turns` | 3 | 1–10 | 可附带的已完成回合数 |
-| `enhance.context.maxChars` | 8000 | 1000–20000 | 草稿 + 历史的总字符预算；历史用草稿剩下的额度 |
-| `enhance.systemPrompt` | `""` | string | 替换内置的增强提示词 |
-| `enhance.promptFile` | `""` | string | 替换内置提示词的文件路径；可读时优先于 `enhance.systemPrompt` |
+<!-- settings:zh:start -->
+### 状态栏
+
+| 键 | 默认值 | 取值 | 旧键 | 含义 |
+| --- | --- | --- | --- | --- |
+| `cael.statusBar.enabled` | 开 |  | `piPrism.enabled` | 总开关：关闭后立即把页脚还给 pi。 |
+| `cael.statusBar.icons` | nerd | nerd · ascii | `piPrism.icons` | 状态栏用 Nerd Font 字形还是纯 ASCII。 |
+| `cael.statusBar.style` | blocks | blocks · plain | `piPrism.style` | 色块还是纯文本；ascii 图标下始终渲染为纯文本。 |
+| `cael.statusBar.context.warn` | 50 | 0–100 | `piPrism.context.warn` | 上下文占比达到这一百分比时进度条变为警告色；不得高于 context.danger。 |
+| `cael.statusBar.context.danger` | 80 | 0–100 | `piPrism.context.danger` | 上下文占比达到这一百分比时进度条变为危险色。 |
+| `cael.statusBar.context.barWidth` | 10 | 3–20 | `piPrism.context.barWidth` | 上下文进度条在第 1 行占的格数。 |
+| `cael.statusBar.cache.good` | 80 | 0–100 | `piPrism.cache.good` | 缓存命中率视为良好的百分比；不得低于 cache.ok。 |
+| `cael.statusBar.cache.ok` | 50 | 0–100 | `piPrism.cache.ok` | 缓存命中率视为尚可的百分比。 |
+| `cael.statusBar.tools.maxGroups` | 4 | 1–10 | `piPrism.tools.maxGroups` | 第 2 行最多列出的工具组数，超出的折叠为计数。 |
+| `cael.statusBar.tps.enabled` | 开 |  | `piPrism.tps.enabled` | 第 1 行右侧的每秒 token 数仪表。 |
+| `cael.statusBar.tps.sparkline` | 12 | 0–24 | `piPrism.tps.sparkline` | 每秒 token 数迷你图保留的样本数；0 为隐藏。 |
+| `cael.statusBar.tps.stats` | both | both · mu · p95 · none | `piPrism.tps.stats` | 仪表标注哪些统计值：均值、p95、两者或都不标。 |
+<!-- settings:zh:end -->
+
+0.7.x 读取的 `piPrism.*` 键仍然有效：同一文件里新键优先，新键不存在时旧键照旧算数。`/cael:status-bar migrate` 把旧键复制到用户文件（以及受信任的项目文件）里的新位置，旧键保留；在此之前，每次启动有一条提醒。
 
 ## 命令
 
-- `/prism` — 配置摘要、真实配色的速度分级表、最近一条消息的 tps / μ / p95（任意键关闭）
-- `/prism on` / `/prism off` — 显示 / 恢复 pi 原生 footer（仅当前会话，不写回设置）
-- `/prism reload` — 重新读取设置（测速历史、在途测量与后台 subagent 计数都保留；在途的提示词增强会被取消）
-- `/prism attention [status]` — 查看提醒开关、音量、当前圆点与运行中的 subagent 数
-- `/prism attention on` / `off` — 开启 / 关闭提醒（持久化写入全局 `settings.json`）
-- `/prism attention sound on` / `off` — 开启 / 关闭提示音（持久化）
-- `/prism attention title on` / `off` — 开启 / 关闭标签页标题圆点（持久化）
-- `/prism attention volume [0-100]` — 查询或设置音量（持久化；大于 0 时试听完成音）
-- `/prism attention done` / `error` / `question` — 试听对应提示音（`done` / `error` 同时预览圆点）
-- `/prism attention clear` — 清除标题圆点并重置 subagent 计数
-- `/prism enhance` — 就地改写编辑器草稿（同 `Alt+E`）
-- `/prism enhance status` — 一行显示增强设置
+- `/cael:status-bar` —— 设置摘要、真实配色的速度分级表、最近一条消息的 tps / μ / p95（任意键关闭）
+- `/cael:status-bar on` / `off` —— 显示 / 恢复 pi 自己的 footer；写入用户级的 `cael.statusBar.enabled` 并立即生效。被项目级的值压着开不起来时，`on` 会说明是哪个文件。
+- `/cael:status-bar reload` —— 重新读取设置（tps 历史、进行中的测量和对 subagent 的跟踪都保留）
+- `/cael:status-bar migrate` —— 把旧的 `piPrism.*` 键复制到 `cael.statusBar.*` 的位置，逐个文件，并报告迁移了几项
 
-<img src="assets/prism-card.png" alt="/prism 卡片：配置摘要、真实配色的十档速度分级表、最近一条消息的数字（此截图里尚无样本）" width="360">
+子命令随输入补全。这条命令始终注册——只装了这个包的用户没有面板可以重新打开状态栏。
 
-## 完成提醒（Attention）
+## 哪些搬到了 Cael
 
-在终端模式（TUI）下一轮任务停稳时（非 Esc 打断、且没有后台 subagent / workflow 仍在运行），`pi-prism-status-bar` 会播放合成提示音，并在标签页标题前加上 `🟢`（完成）或 `🔴`（出错）。发送下一条消息或关闭会话时标题自动恢复；会话改名后仍会自动补回有效圆点。当 `@juicesharp/rpiv-ask-user-question` 弹出问卷（`rpiv:ask-user:prompt`）时，插件也会按同一音量播放清脆的提问音。
+提示词增强（`Alt+E`、`/enhance`）、紧凑工具行和完成提醒不再在这个包里：它们是 [Cael](https://github.com/ShioMisaka/pi-cael) 的入口，Cael 还带来 `/cael` 设置面板。想要就装 Cael；状态栏不依赖它。
 
-三个提示音（`question`、`done`、`error`）全部由纯 TypeScript 实时合成并惰性缓存到 `os.tmpdir()`——无需 Python，仓库内不存放二进制音频文件，也不会向插件安装目录写入任何文件。各平台使用原生播放后端并共享同一条立方响度曲线：
+| 以前（0.7.x） | 现在 |
+| --- | --- |
+| `/prism` | `/cael:status-bar` |
+| `/prism on`、`/prism off` | `/cael:status-bar on`、`off`——现在会保存，不再只对本次会话有效 |
+| `/prism reload` | `/cael:status-bar reload` |
+| `/prism attention …` | Cael 的 `/cael` 里的 `attention` 页 |
+| `/prism enhance …` | `Alt+E`、`/enhance`，或 `/cael` 里的 `enhance` 页 |
+| `piPrism.display.*`、`piPrism.attention.*`、`piPrism.enhance.*` | `cael.display.*`、`cael.attention.*`、`cael.enhance.*`——由 Cael 读取 |
 
-- **Windows** —— 系统自带 Windows PowerShell + `PresentationCore` `MediaPlayer`
-- **macOS** —— `afplay`
-- **Linux / WSL** —— 优先 `paplay`（附带 `--latency-msec=250`，避免短音效在 WSLg 休眠唤醒竞态中被吞），找不到时回退到 `pw-play`，仍不可用则退回终端 BEL（`\x07`）
+## 从 `pi-prism-status-bar` 0.7.x 升级
 
-> **配合 `rpiv-ask-user-question` 使用提示**：由于 `rpiv-ask-user-question` 弹窗时自身也会向终端输出一个 BEL，如果你同时听到了终端默认铃声和插件的提问音，可将终端的 `bellStyle` 设为 `"none"` 或 `"window"`（仅闪烁窗口）——完全不再需要在终端里配置 `bellSound` 绝对路径。
-
-## 提示词增强（Enhance）
-
-按下 `Alt+E`，编辑器草稿会被交给模型改写，结果就地写回编辑器——pi 自带的撤销即可恢复原草稿。快捷键固定（没有对应设置），按的是**不带 Shift** 的字母 `e`——`Alt+Shift+E` 是另一个按键，按了没有反应。请求运行期间，输入框自己的上边线换成 `── ⠋ Enhancing prompt… 1.2s (Alt+E to cancel) ───`，布局和颜色都与 pi 工作时的状态完全一致（边框色跟随思考档位）；agent 同时在工作时，上边线留给 pi 的状态，这条横线改画在输入框的下边线上；再按一次 `Alt+E`，或运行 `/prism enhance`，即可取消（`Prompt enhancement cancelled`）。完成时以通知报告 `Prompt enhanced (1.8s)`，附带对话时为 `Prompt enhanced (1.8s · 2 turns, 2.1k chars)`。状态栏自身的开关不影响这里：`piPrism.enhance.enabled` 与 `piPrism.enabled` 相互独立；增强关闭时按 `Alt+E` 会得到一条警告（`Prompt enhancement is off`）。
-
-不属于增强目标的草稿会被拒绝并保持原样，同时给出警告：空草稿（`Nothing to enhance`）、以 `/` 开头的草稿（`Commands are not enhanced`）、超过 20000 字符的草稿（`Draft is too long to enhance (>20000 chars)`）。请求没有落地也是警告：运行期间草稿或会话发生了变化（`Prompt not applied (draft changed)`）、60 秒内没有收到回复（`Prompt enhancement timed out`）、模型出错或拒绝改写（`Prompt enhancement failed (<reason>)`）。
-
-默认请求发给当前会话模型；`enhance.model` 可以指定专用模型，写作 `provider/modelId`——含 `/` 的 id 没问题（`openrouter/moonshotai/kimi-k2.7-code`），裸模型 id 不接受，未知 id 回退当前模型并给出警告（`Enhance model "<id>" not found; using the current model`）。`enhance.thinking: "lowest"`（默认）取模型支持的最低档——能关闭推理的模型为 `off`（发给 provider 时不带 reasoning 选项），否则是其最低档。
-
-`enhance.context.enabled`（默认开）会把当前分支最近完成的回合随请求附上作参考：只有用户文本与助手最终文本——绝无工具调用、工具结果或 thinking——新回合优先、只取完整回合，且只有在 `enhance.context.maxChars` 减去草稿长度后的额度内装得下才取，所以草稿很长时历史很少甚至没有，草稿本身仍会被增强。这段对话发给模型所在的 provider——`enhance.model` 指定了别的模型时，就是那个 provider。
-
-`enhance.systemPrompt`（内联）或 `enhance.promptFile`（文件路径，绝对路径或相对 pi 工作目录的相对路径；不展开 `~`；文件可读时优先生效）会整体替换内置提示词——附带对话时，保持其只作参考的规则仍会追加在后面。pi 折叠显示的大段粘贴（`[paste #N …]`）在改写后会恢复为展开内容——什么都不丢。`/prism enhance status` 一行显示当前生效的设置：`enhance on · model current (provider/id) · thinking lowest · context on, 3 turns, 8000 chars · Alt+E`。macOS 上需在终端开启 *Option as Meta*，否则该快捷键无法发送——可用 `/prism enhance` 代替。
-
-为了把状态画进输入框的边框，扩展会用一个薄薄的子类替换 pi 的输入框（基类 `CustomEditor` 正是 pi 构建默认输入框所用的那个）：内边距、自动补全、按键处理和撤销仍是 pi 的，而且整个会话用的是同一个输入框，所以改写之后 pi 的撤销依旧能恢复原草稿。替换只在 `piPrism.enhance.enabled` 打开时进行，并且不会接管别的扩展已经替换过的输入框——那种情况下状态改为显示在输入框下方的一条横线。如果某个扩展在本扩展启动之后又替换了输入框，边框就归它管：增强照常工作，只是没有状态行。
-
-## 紧凑工具行
-
-`display.tools` 为 `"compact"` 时，pi 的八个内置工具——read、bash、powershell、edit、write、grep、find 和 ls——每个在对话里只占一行。其余一切保持 pi 原样，包括 shell：自带显示的工具（pi-subagents 的 agent 卡片、问卷、to-do 列表、带渲染器的 MCP 工具）和没有自带显示的工具都保留 pi 的渲染。
-
-```
- ✓  read  src/config.ts:10-40                     212 lines · 30ms
- ⠸  bash  sleep 30                                            3.0s
- ✗  bash  npm run build                              exit 1 · 3.1s
-           npm ERR! Failed at the prism@0.6.0 build script.
+```bash
+pi install git:github.com/ShioMisaka/pi-cael-status-bar
+pi remove git:github.com/ShioMisaka/pi-prism-status-bar
 ```
 
-行首的标记在调用流式或运行期间是 tps 仪表同款的盲文动画帧，成功后是 `✓`，失败后是 `✗`。工具名用终端默认颜色加粗，`"icons": "nerd"` 下带 Nerd Font 图标（`ascii` 下没有图标）；后面的路径或命令用灰色淡化，让工具行像是回复下面的附属信息，而不是对话的一部分。路径相对工作目录显示，终端支持时带链接。行尾是工具做了什么：读取或写入的行数、编辑的 `+N −M`、匹配数、结果数或条目数、命令的输出行数，失败时还有退出码和说明出错的第一行；pi 截断过的结果会显示 `⚠ truncated`。窄终端下先丢耗时，再丢指标，最后裁剪参数——该行永不折行。
+仓库改名之前旧地址一直可用；Cael 的面板在状态栏那一页提供 `Switch address`，替你依次执行上面两条命令。你的 `piPrism.*` 设置继续有效；`/cael:status-bar migrate` 迁移状态栏自己的键，`/cael` 会提出迁移其余的。
 
-Ctrl+o，或点击该行，会在左侧竖轨后换成 pi 自己的完整渲染，内容与 pi 展开工具时相同。`/export` 使用同一套渲染器，因此导出会带上单行视图和可展开的完整视图。
+## JSON Schema
 
-三件事需要知道。pi 会在每个工具行上方留一个空行，任何扩展都去不掉。`display.tools` 的修改只作用于之后出现的行；已在屏幕上的行等 pi 下次重绘时跟随变化，比如 `/reload` 之后。另外，注册了工具渲染器的其他扩展会与本扩展叠加——删掉其中一个，别让两者同时跑（比如 `~/.pi/agent/extensions/` 里残留的旧 `compact-display.ts`）。
-
-模型流式输出 thinking 时，输入框的状态——pi 显示自带 `Working` spinner 的位置——会显示 `Thinking… 4.2s`，从首个 thinking 增量起计，直到首个文本或 tool-call 增量为止。`display.thinking: false` 不动 pi 的状态，模型不流式输出 thinking 时同样不动。
+`schemas/settings.schema.json` 是 pi 自己的设置 schema 加上这个包的键。在编辑器里把它关联到 `~/.pi/agent/settings.json` 和 `.pi/settings.json`，就有补全和校验；不认识的键仍然允许，运行时本来就允许。
 
 ## 更新与卸载
 
 ```bash
 pi update --extensions   # 对齐到配置的 ref：main，或你钉住的 tag
-pi remove git:github.com/ShioMisaka/pi-prism-status-bar
+pi remove git:github.com/ShioMisaka/pi-cael-status-bar
 ```
 
 更新后 pi 会把 CHANGELOG 里比你上次看到的版本更新的条目列在 "Extension Updates" 下。
@@ -218,14 +160,10 @@ pi remove git:github.com/ShioMisaka/pi-prism-status-bar
 ## 常见问题
 
 - **图标显示成方块** —— 终端字体缺这些字形。安装 Nerd Font v3 并在终端里选中它，或设置 `"icons": "ascii"`。
-- **footer 不见了，或者被别的状态栏顶掉** —— 另一个 footer 扩展也在调 `setFooter`，后调用的生效。`pi list` 查看已装包，`pi remove <source>` 卸掉一个；`/prism on` 可在当前会话恢复。
+- **footer 不见了，或者被别的状态栏顶掉** —— 另一个 footer 扩展也在调 `setFooter`，后调用的生效。`pi list` 查看已装包，`pi remove <source>` 卸掉一个；`/cael:status-bar on` 可在当前会话恢复。
 - **没有分支或工作区状态** —— 当前目录不在 git 仓库里、`git` 不在 `PATH` 上，或调用失败；未知的项不显示，不会显示成 0。
 - **显示 `-- tps`** —— 会话的首个 delta 还没到。若整个仪表都不见，则是 `tps.enabled` 为 `false`。
-- **改了设置不生效** —— 运行 `/prism reload` 或重启 pi；非法值回退默认，并合并成一条警告提示。
-- **`Alt+E` 没有反应** —— `e` 带上了 Shift（`Alt+Shift+E` 是另一个按键），或 macOS 终端未开启 *Option as Meta*；两种情况都可用 `/prism enhance`。
-- **`Prompt not applied (draft changed)`** —— 请求运行期间草稿或会话发生了变化，回复被丢弃而不是覆盖你的修改；再按一次 `Alt+E` 即可。
-- **内置工具行没有变紧凑** —— `display.tools` 为 `"off"`，或另一个扩展的工具渲染器叠加在上面（`pi list` 查看已装包；卸掉另一个）。
-- **输入框里没有 `Thinking…`** —— 模型没有流式输出 thinking 增量，或 `display.thinking` 为 `false`。
+- **改了设置不生效** —— 运行 `/cael:status-bar reload` 或重启 pi；非法值回退默认，并合并成一条警告提示。
 - **Σ 没算上 subagent 的消耗** —— pi-subagents 低于 0.22.1，或会话是恢复的：实时计数从本进程开始。
 
 ## tps 测量方式
@@ -264,7 +202,7 @@ npm test
 
 ## 更新日志
 
-见 [CHANGELOG.md](CHANGELOG.md) 与 [GitHub Releases](https://github.com/ShioMisaka/pi-prism-status-bar/releases)。
+见 [CHANGELOG.md](CHANGELOG.md) 与 [GitHub Releases](https://github.com/ShioMisaka/pi-cael-status-bar/releases)。
 
 ## 致谢
 

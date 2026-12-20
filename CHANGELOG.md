@@ -10,6 +10,8 @@
 
 ### Changed
 
+- Both READMEs describe the status bar alone, with a generated settings table and the old `piPrism.*` keys beside it, and `schemas/settings.schema.json` wraps pi's own settings schema with this package's keys.
+
 - `/cael:status-bar on` and `off` write `cael.statusBar.enabled` to the user settings file and apply at once; they used to flip a session-only flag that a restart forgot. When a trusted project file keeps the effective value against what was just saved, the notice names that file.
 
 ### Removed

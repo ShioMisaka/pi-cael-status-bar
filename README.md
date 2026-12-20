@@ -1,15 +1,15 @@
-# pi-prism-status-bar
+# pi-cael-status-bar
 
-A three-row status bar for the [pi](https://pi.dev) coding agent: identity, this run's tools, and runtime stats — with a self-measured **tokens-per-second meter colored across ten speed tiers**.
+A three-row status bar for the [pi](https://pi.dev) coding agent: identity, this run's tools, and runtime stats — with a self-measured **tokens-per-second meter colored across ten speed tiers**. It is the status bar half of [Cael](https://github.com/ShioMisaka/pi-cael) and works on its own.
 
-[![CI](https://github.com/ShioMisaka/pi-prism-status-bar/actions/workflows/ci.yml/badge.svg)](https://github.com/ShioMisaka/pi-prism-status-bar/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/ShioMisaka/pi-prism-status-bar)](https://github.com/ShioMisaka/pi-prism-status-bar/releases)
+[![CI](https://github.com/ShioMisaka/pi-cael-status-bar/actions/workflows/ci.yml/badge.svg)](https://github.com/ShioMisaka/pi-cael-status-bar/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ShioMisaka/pi-cael-status-bar)](https://github.com/ShioMisaka/pi-cael-status-bar/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3ecf8e.svg)](LICENSE)
 [![Node ≥ 22.19](https://img.shields.io/badge/node-%E2%89%A5%2022.19-38bdf8.svg)](package.json)
-[![pi ≥ 1.7](https://img.shields.io/badge/pi-%E2%89%A5%201.7-2dd4bf.svg)](https://pi.dev)
+[![pi ≥ 1.10](https://img.shields.io/badge/pi-%E2%89%A5%201.10-2dd4bf.svg)](https://pi.dev)
 [![简体中文](https://img.shields.io/badge/README-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-9b8cff.svg)](README_zh.md)
 
-![pi-prism-status-bar in a dark terminal while a reply streams: row 1 carries GLM-5.4 (max) in rainbow, the context bar at 4.5%, the directory and branch, and the tps meter at the right edge; row 2 lists this run's tool calls; row 3 the runtime stats](assets/status-bar-dark.png)
+![pi-cael-status-bar in a dark terminal while a reply streams: row 1 carries GLM-5.4 (max) in rainbow, the context bar at 4.5%, the directory and branch, and the tps meter at the right edge; row 2 lists this run's tool calls; row 3 the runtime stats](assets/status-bar-dark.png)
 
 Dark theme, blocks style, mid-run.
 
@@ -20,24 +20,21 @@ Dark theme, blocks style, mid-run.
 - **Blocks tinted from the theme** — row 1 is drawn as powerline blocks whose tints come from the theme, so they follow light and dark themes; `"style": "plain"` for text only.
 - **Working-tree status next to the branch** — `(+8 -8·?1)`, read in the background so edits made outside pi show up too.
 - **Tools at a glance** — this run's calls grouped by name and outcome (`✓` / `✗` / `◐` with elapsed); running tools are always listed.
-- **Compact tool rows** — pi's built-in tools each take one line in the transcript, ending in what they did (`212 lines`, `+3 −1`, `14 matches`, `exit 1`) and how long they took; ctrl+o or a click shows pi's own full rendering behind a rail. Tools that bring their own display — subagent cards, questionnaires, MCP tools — are left exactly as they are.
 - **Rainbow thinking level** — the model's highest level, drawn as a bold rainbow.
-- **Cross-platform attention alerts** — synthesized chimes (done / error / question) and tab-title dots (`🟢` / `🔴`) when a run settles, suppressed while background subagents or workflows are running, with zero external dependencies or hard-coded paths.
-- **Prompt enhancement** — `Alt+E` rewrites the editor draft into a clearer prompt in place, with the recent conversation as optional reference; undo restores the original draft.
-- **`/prism`** — a card with the config, the speed tiers in their real colors and the latest message's numbers; `on` / `off` / `reload` / `attention ...` / `enhance [status]`.
+- **`/cael:status-bar`** — a card with the config, the speed tiers in their real colors and the latest message's numbers; `on` / `off` / `reload` / `attention ...` / `enhance [status]`.
 - **No Nerd Font needed** — `"icons": "ascii"`.
 
 ## Install
 
 ```bash
-pi install git:github.com/ShioMisaka/pi-prism-status-bar
+pi install git:github.com/ShioMisaka/pi-cael-status-bar
 ```
 
-To try it for one session without saving it: `pi -e git:github.com/ShioMisaka/pi-prism-status-bar`.
+To try it for one session without saving it: `pi -e git:github.com/ShioMisaka/pi-cael-status-bar`.
 
-The source follows the default branch, so `pi update --extensions` picks up new commits; to pin a release, add its tag: `pi install git:github.com/ShioMisaka/pi-prism-status-bar@v0.4.0`.
+The source follows the default branch, so `pi update --extensions` picks up new commits; to pin a release, add its tag: `pi install git:github.com/ShioMisaka/pi-cael-status-bar@v0.4.0`.
 
-Requires pi ≥ 1.7 (verified on 1.7.0) on Node ≥ 22.19.0, `git` on `PATH` (to install, and for the branch and working-tree segments), and a [Nerd Font](https://www.nerdfonts.com/) **v3** for the default icons (or set `"icons": "ascii"`). Do not enable another footer extension at the same time (pi-statusline, pi-footer, …) — the last one to call `setFooter` wins.
+Requires pi ≥ 1.10 (verified on 1.10.0) on Node ≥ 22.19.0, `git` on `PATH` (to install, and for the branch and working-tree segments), and a [Nerd Font](https://www.nerdfonts.com/) **v3** for the default icons (or set `"icons": "ascii"`). Do not enable another footer extension at the same time (pi-statusline, pi-footer, …) — the last one to call `setFooter` wins.
 
 ## What it shows
 
@@ -91,126 +88,71 @@ The variant follows the theme's appearance, so colors stay readable on light bac
 
 ## Configure
 
-Settings live under `piPrism` in `~/.pi/agent/settings.json` (or a project `.pi/settings.json`). Every key is optional; invalid values fall back to the default and are merged into a single warning notification; unknown keys are ignored silently. Two thresholds given out of order (`context.warn` above `danger`, `cache.good` below `ok`) fall back to the default pair with a warning.
+Settings live under `cael.statusBar` in `~/.pi/agent/settings.json`, or in a project's `.pi/settings.json` once the project is trusted (the project's value wins). Every key is optional; an invalid value falls back to the default and is reported in one warning. Two pairs must stay in order — `context.warn` not above `context.danger`, `cache.ok` not above `cache.good` — and an out-of-order pair falls back to both defaults.
 
-```json
-{
-  "piPrism": {
-    "enabled": true,
-    "icons": "nerd",
-    "style": "blocks",
-    "context": { "warn": 50, "danger": 80, "barWidth": 10 },
-    "cache": { "good": 80, "ok": 50 },
-    "tools": { "maxGroups": 4 },
-    "tps": { "enabled": true, "sparkline": 12, "stats": "both" },
-    "display": { "tools": "compact", "thinking": true },
-    "attention": { "enabled": true, "sound": true, "volume": 100, "title": true },
-    "enhance": {
-      "enabled": true,
-      "model": "",
-      "thinking": "lowest",
-      "context": { "enabled": true, "turns": 3, "maxChars": 8000 },
-      "systemPrompt": "",
-      "promptFile": ""
-    }
-  }
-}
-```
+The table is generated from the plugin's own declaration table; the same table drives the settings panel of [Cael](https://github.com/ShioMisaka/pi-cael), which edits these settings when both are installed.
 
-| Key | Default | Range | Meaning |
-| --- | --- | --- | --- |
-| `enabled` | `true` | boolean | `false` restores pi's footer (independent of `attention.enabled`) |
-| `icons` | `"nerd"` | `"nerd"` \| `"ascii"` | `ascii` needs no Nerd Font |
-| `style` | `"blocks"` | `"blocks"` \| `"plain"` | row 1 as tinted blocks with powerline separators, or text only (always plain with `ascii` icons) |
-| `context.warn` / `context.danger` | 50 / 80 | 0–100 | context bar color thresholds (%) (warn ≤ danger) |
-| `context.barWidth` | 10 | 3–20 | context bar cells |
-| `cache.good` / `cache.ok` | 80 / 50 | 0–100 | cache hit color thresholds (%) (ok ≤ good) |
-| `tools.maxGroups` | 4 | 1–10 | groups shown before `+N` |
-| `tps.enabled` | `true` | boolean | disables measurement and the tps segment |
-| `tps.sparkline` | 12 | 0–24 | sparkline bars (`0` = none) |
-| `tps.stats` | `"both"` | `"both"` \| `"mu"` \| `"p95"` \| `"none"` | which of μ / p95 follow the number |
-| `display.tools` | `"compact"` | `"compact"` \| `"off"` | pi's built-in tools as one-line rows in the transcript; `off` restores pi's own rendering (independent of `enabled`) |
-| `display.thinking` | `true` | boolean | the editor frame's working status reads `Thinking… Ns` while the model streams thinking (independent of `enabled`) |
-| `attention.enabled` | `true` | boolean | master switch for sounds and tab-title dots (independent of `enabled`) |
-| `attention.sound` | `true` | boolean | play synthesized completion, error and question sounds |
-| `attention.volume` | 100 | 0–100 | sound volume percentage (`0` = muted) |
-| `attention.title` | `true` | boolean | prefix the terminal tab title with `🟢` (done) or `🔴` (error) |
-| `enhance.enabled` | `true` | boolean | master switch for prompt enhancement (independent of `enabled`) |
-| `enhance.model` | `""` | string | `provider/modelId` of a dedicated model; empty = the current session model; an unknown id falls back to the current model with a warning |
-| `enhance.thinking` | `"lowest"` | `lowest` or a pi thinking level | reasoning depth of the request; `lowest` is the model's lowest supported level (`off` when it can turn thinking off) |
-| `enhance.context.enabled` | `true` | boolean | attach the recent conversation to the request |
-| `enhance.context.turns` | 3 | 1–10 | completed turns that may be attached |
-| `enhance.context.maxChars` | 8000 | 1000–20000 | total budget in characters for draft + history; the history gets what the draft leaves |
-| `enhance.systemPrompt` | `""` | string | replaces the built-in enhancement prompt |
-| `enhance.promptFile` | `""` | string | path to a file that replaces the built-in prompt; wins over `enhance.systemPrompt` |
+<!-- settings:en:start -->
+### Status bar
+
+| Key | Default | Values | Old key | Meaning |
+| --- | --- | --- | --- | --- |
+| `cael.statusBar.enabled` | on |  | `piPrism.enabled` | The master switch: off hands the footer straight back to pi. |
+| `cael.statusBar.icons` | nerd | nerd · ascii | `piPrism.icons` | Nerd Font glyphs or plain ASCII across the bar. |
+| `cael.statusBar.style` | blocks | blocks · plain | `piPrism.style` | Tinted blocks or plain text; ascii icons always render plain. |
+| `cael.statusBar.context.warn` | 50 | 0–100 | `piPrism.context.warn` | Percent where the context bar takes the warning color; at most context.danger. |
+| `cael.statusBar.context.danger` | 80 | 0–100 | `piPrism.context.danger` | Percent where the context bar takes the danger color. |
+| `cael.statusBar.context.barWidth` | 10 | 3–20 | `piPrism.context.barWidth` | Cells the context bar takes on row 1. |
+| `cael.statusBar.cache.good` | 80 | 0–100 | `piPrism.cache.good` | Percent where the cache rate is drawn as good; at least cache.ok. |
+| `cael.statusBar.cache.ok` | 50 | 0–100 | `piPrism.cache.ok` | Percent where the cache rate is still drawn as ok. |
+| `cael.statusBar.tools.maxGroups` | 4 | 1–10 | `piPrism.tools.maxGroups` | Tool groups row 2 lists before it folds into a count. |
+| `cael.statusBar.tps.enabled` | on |  | `piPrism.tps.enabled` | The tokens-per-second meter on row 1. |
+| `cael.statusBar.tps.sparkline` | 12 | 0–24 | `piPrism.tps.sparkline` | Samples the tps sparkline keeps; 0 hides it. |
+| `cael.statusBar.tps.stats` | both | both · mu · p95 · none | `piPrism.tps.stats` | Which tps statistics the meter labels: mean, p95, both or none. |
+<!-- settings:en:end -->
+
+The `piPrism.*` keys the 0.7.x releases read are still honoured: a new key wins over its old one in the same file, and an old key still counts when the new one is absent. `/cael:status-bar migrate` copies the old keys to their new places in the user file (and in a trusted project's file) and leaves the old keys in place; until you do, a notice at startup reminds you.
 
 ## Commands
 
-- `/prism` — config summary, the speed tiers in their real colors, and the latest message's tps / μ / p95 (any key closes)
-- `/prism on` / `/prism off` — show / restore pi's footer (current session only; not written back to settings)
-- `/prism reload` — re-read settings (the tps history, a measurement in flight, and active subagent tracking are kept; an enhancement in flight is cancelled)
-- `/prism attention [status]` — show attention state, active dot, volume and tracked subagents
-- `/prism attention on` / `off` — toggle attention (persisted to global `settings.json`)
-- `/prism attention sound on` / `off` — toggle sound (persisted)
-- `/prism attention title on` / `off` — toggle tab-title dots (persisted)
-- `/prism attention volume [0-100]` — query or set volume (persisted; previews `done` when > 0)
-- `/prism attention done` / `error` / `question` — preview sounds (and dots for `done` / `error`)
-- `/prism attention clear` — clear the title dot and reset tracked subagents
-- `/prism enhance` — rewrite the editor draft in place (same as `Alt+E`)
-- `/prism enhance status` — show the enhancement settings in one line
+- `/cael:status-bar` — settings summary, the speed tiers in their real colors, and the latest message's tps / μ / p95 (any key closes)
+- `/cael:status-bar on` / `off` — show / restore pi's footer; written to the user's `cael.statusBar.enabled` and applied at once. `on` under a Project value that keeps the bar off names that file.
+- `/cael:status-bar reload` — re-read the settings (the tps history, a measurement in flight, and active subagent tracking are kept)
+- `/cael:status-bar migrate` — copy the old `piPrism.*` keys to their `cael.statusBar.*` places, file by file, and report how many moved
 
-<img src="assets/prism-card.png" alt="The /prism card: the config summary, the ten speed tiers in their real colors, and the latest message's numbers (no samples yet in this shot)" width="360">
+The subcommands complete as you type. The command is always registered — a user with only this package has no panel to switch the bar back on with.
 
-## Attention
+## What moved to Cael
 
-When an agent run settles in TUI mode (not aborted with Esc, and with no background subagent or workflow still running), `pi-prism-status-bar` plays a synthesized chime and prefixes the terminal tab title with `🟢` (done) or `🔴` (error). Starting the next prompt or closing the session restores the title; renaming the session re-applies an active dot. When `@juicesharp/rpiv-ask-user-question` opens a prompt (`rpiv:ask-user:prompt`), it plays the crisp question chime at the same volume.
+Prompt enhance (`Alt+E`, `/enhance`), compact tool rows and attention alerts are no longer in this package: they are entries of [Cael](https://github.com/ShioMisaka/pi-cael), which also brings the `/cael` settings panel. Install Cael to get them back; the status bar needs neither.
 
-The three tones (`question`, `done`, `error`) are synthesized directly in TypeScript and cached lazily in `os.tmpdir()` — no Python, no binary audio files in the repository, and no writes inside the package directory. Playback uses the native backend per OS with a shared cubic loudness curve:
+| Before (0.7.x) | Now |
+| --- | --- |
+| `/prism` | `/cael:status-bar` |
+| `/prism on`, `/prism off` | `/cael:status-bar on`, `off` — now saved, not just for the session |
+| `/prism reload` | `/cael:status-bar reload` |
+| `/prism attention …` | the `attention` page of Cael's `/cael` |
+| `/prism enhance …` | `Alt+E`, `/enhance`, or the `enhance` page of `/cael` |
+| `piPrism.display.*`, `piPrism.attention.*`, `piPrism.enhance.*` | `cael.display.*`, `cael.attention.*`, `cael.enhance.*` — read by Cael |
 
-- **Windows** — built-in Windows PowerShell + `PresentationCore` `MediaPlayer`
-- **macOS** — `afplay`
-- **Linux / WSL** — `paplay` (with `--latency-msec=250` to prevent short chimes from dropping on WSLg), falling back to `pw-play` if `paplay` is absent, then terminal BEL (`\x07`)
+## Upgrading from `pi-prism-status-bar` 0.7.x
 
-> **Tip for `rpiv-ask-user-question` users:** because `rpiv-ask-user-question` also writes a terminal BEL when opening a questionnaire, set your terminal's `bellStyle` to `"none"` or `"window"` (flash only) if you hear both the terminal bell and the synthesized question chime together — no `bellSound` file path configuration is needed.
-
-## Prompt enhancement
-
-Pressing `Alt+E` sends the editor draft to the model and writes the rewritten prompt back into the editor in place — pi's own undo restores the original draft. The shortcut is fixed (there is no setting for it) and takes the letter `e` **without Shift** — `Alt+Shift+E` is a different key and does nothing. While the request runs, the editor's top border shows `── ⠋ Enhancing prompt… 1.2s (Alt+E to cancel) ───` in place of pi's plain rule, laid out and coloured exactly like pi's own working status (the frame follows the thinking level); when the agent is working at the same time, pi's status keeps the top border and this one takes the editor's bottom border; pressing `Alt+E` again, or running `/prism enhance`, cancels it with a `Prompt enhancement cancelled` notification. Completion is announced as `Prompt enhanced (1.8s)`, or `Prompt enhanced (1.8s · 2 turns, 2.1k chars)` when conversation was attached. The status bar's own switch does not gate this: `piPrism.enhance.enabled` is independent of `piPrism.enabled`, and with enhancement off `Alt+E` answers with a warning (`Prompt enhancement is off`).
-
-Drafts that are not enhancement targets are refused with a warning and left alone: an empty one (`Nothing to enhance`), one that starts with `/` (`Commands are not enhanced`), and one over 20000 characters (`Draft is too long to enhance (>20000 chars)`). A request that does not land is a warning too: the draft or the session changed while it ran (`Prompt not applied (draft changed)`), no reply arrived within 60 s (`Prompt enhancement timed out`), or the model errored or refused (`Prompt enhancement failed (<reason>)`).
-
-By default the request goes to the current session model; `enhance.model` names a dedicated one as `provider/modelId` — ids containing `/` work (`openrouter/moonshotai/kimi-k2.7-code`), a bare model id does not, and an unknown id falls back to the current model with a warning (`Enhance model "<id>" not found; using the current model`). `enhance.thinking: "lowest"` (the default) is the model's lowest supported level — `off` when the model can turn thinking off (sent to the provider as no reasoning option), otherwise its lowest tier.
-
-With `enhance.context.enabled` (default on), the current branch's most recent completed turns travel with the request as reference: user text and the assistant's final text only — never tool calls, results or thinking — newest first, whole turns only, and only while they fit in `enhance.context.maxChars` minus the draft's length, so a long draft brings little or no history and is still enhanced. The conversation goes to the model's provider — a different one when `enhance.model` names it.
-
-`enhance.systemPrompt` (inline) or `enhance.promptFile` (a file path, absolute or relative to pi's working directory; no `~` expansion; the file wins when it can be read) replaces the built-in prompt entirely — when conversation is attached, the rules that keep it reference-only are still appended. A large paste that pi shows collapsed (`[paste #N …]`) comes back expanded after the rewrite — nothing is lost. `/prism enhance status` shows the effective settings in one line: `enhance on · model current (provider/id) · thinking lowest · context on, 3 turns, 8000 chars · Alt+E`. On macOS, enable *Option as Meta* in the terminal or the shortcut cannot be sent — `/prism enhance` is the alternative.
-
-To draw that status inside the editor's frame, the extension replaces pi's editor with a thin subclass of the class pi builds its own editor from (`CustomEditor`): padding, autocomplete, key handling and undo stay pi's, and the editor is the same one for the whole session, so pi's undo still restores the original draft after a rewrite. The replacement happens only while `piPrism.enhance.enabled` is on, and never when another extension has already replaced the editor — then the status is a rule under the editor instead. An extension that replaces the editor after this one has started takes the frame with it: enhancement still works, only without the status line.
-
-## Compact tool display
-
-pi's eight built-in tools — read, bash, powershell, edit, write, grep, find and ls — each take one line in the transcript while `display.tools` is `"compact"`. Everything else is left exactly as pi draws it, shell included: a tool that brings its own display (pi-subagents' agent cards, questionnaires, to-do lists, MCP tools with a renderer) and a tool without one both keep pi's rendering.
-
-```
- ✓  read  src/config.ts:10-40                     212 lines · 30ms
- ⠸  bash  sleep 30                                            3.0s
- ✗  bash  npm run build                              exit 1 · 3.1s
-           npm ERR! Failed at the prism@0.6.0 build script.
+```bash
+pi install git:github.com/ShioMisaka/pi-cael-status-bar
+pi remove git:github.com/ShioMisaka/pi-prism-status-bar
 ```
 
-The mark is the tps meter's own braille frame while the call streams or runs, `✓` once it succeeds and `✗` once it fails. The name is bold in the terminal's own colour and carries a Nerd Font icon under `"icons": "nerd"` (`ascii` has none); the path or command after it is dimmed, so a row reads as furniture under the conversation rather than part of it. Paths are shown relative to the working directory and linked when the terminal supports it. At the right edge is what the tool did: lines read or written, `+N −M` for an edit, matches, results or entries, a command's output lines and, when it failed, its exit code with the first line that says what went wrong; a result pi truncated says `⚠ truncated`. On a narrow terminal the duration goes first, then the metrics, then the arguments are cut — the row never wraps.
+The old address keeps working until the repository is renamed; Cael's panel offers `Switch address` on the status bar's page, which runs the two commands above. Your `piPrism.*` settings stay valid; `/cael:status-bar migrate` moves the status bar's own keys, and `/cael` offers to move the rest.
 
-Ctrl+o, or a click on the row, replaces it with pi's own full rendering behind a left rail, the same content pi shows for an expanded tool. `/export` uses the same renderers, so an export carries the one-liner with the full view to expand.
+## JSON Schema
 
-Three things to know. pi puts a blank line above every tool row, which no extension can remove. A change to `display.tools` applies to rows that appear afterwards; rows already on screen follow the next time pi redraws them, after `/reload` for instance. And another extension that registers a tool renderer stacks with this one — remove it rather than run both (an old `compact-display.ts` in `~/.pi/agent/extensions/`, for example).
-
-While the model streams thinking, the editor frame's status — where pi shows its own `Working` spinner — reads `Thinking… 4.2s`, counting from the first thinking delta until the first text or tool-call delta. `display.thinking: false` leaves pi's status alone, and so does a model that streams no thinking.
+`schemas/settings.schema.json` is pi's own settings schema with this package's keys added. Associate it with `~/.pi/agent/settings.json` and `.pi/settings.json` in your editor for completion and validation; unknown keys stay allowed, as the runtime allows them.
 
 ## Update and uninstall
 
 ```bash
 pi update --extensions   # reconcile to the ref: main, or the tag you pinned
-pi remove git:github.com/ShioMisaka/pi-prism-status-bar
+pi remove git:github.com/ShioMisaka/pi-cael-status-bar
 ```
 
 After an update pi lists the changelog entries newer than the version you last saw under "Extension Updates".
@@ -218,14 +160,10 @@ After an update pi lists the changelog entries newer than the version you last s
 ## Troubleshooting
 
 - **Icons show as boxes** — the terminal font lacks the glyphs. Install a Nerd Font v3 and select it, or set `"icons": "ascii"`.
-- **The footer is missing, or another status bar wins** — another footer extension also calls `setFooter`; the last one wins. `pi list` shows the packages, `pi remove <source>` drops one, `/prism on` brings this one back for the current session.
+- **The footer is missing, or another status bar wins** — another footer extension also calls `setFooter`; the last one wins. `pi list` shows the packages, `pi remove <source>` drops one, `/cael:status-bar on` brings this one back for the current session.
 - **No branch or working-tree status** — the directory is not inside a git repository, `git` is not on `PATH`, or the call failed; unknown counts are left out rather than shown as zero.
 - **`-- tps`** — the session's first delta has not arrived yet. If the whole meter is missing, `tps.enabled` is `false`.
-- **Settings changes do not apply** — run `/prism reload` or restart pi; invalid values fall back to the default with a single warning notification.
-- **`Alt+E` does nothing** — the `e` came with Shift (`Alt+Shift+E` is a different key), or on macOS the terminal has not enabled *Option as Meta*; `/prism enhance` works either way.
-- **`Prompt not applied (draft changed)`** — the draft or the session changed while the request ran, so the reply was dropped instead of overwriting your edit; press `Alt+E` again.
-- **Built-in tool rows are not compact** — `display.tools` is `"off"`, or another extension's tool renderer is stacked on top (`pi list` shows the packages; remove the other one).
-- **No `Thinking…` in the editor frame** — the model streams no thinking deltas, or `display.thinking` is `false`.
+- **Settings changes do not apply** — run `/cael:status-bar reload` or restart pi; invalid values fall back to the default with a single warning notification.
 - **Σ leaves out what subagents spent** — pi-subagents is older than 0.22.1, or the session was resumed: the live count starts with this process.
 
 ## How tps is measured
@@ -264,7 +202,7 @@ Add a line under `Unreleased` in the changelog for anything a user can see. By c
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md) and the [GitHub releases](https://github.com/ShioMisaka/pi-prism-status-bar/releases).
+See [CHANGELOG.md](CHANGELOG.md) and the [GitHub releases](https://github.com/ShioMisaka/pi-cael-status-bar/releases).
 
 ## Acknowledgements
 

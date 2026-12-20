@@ -4,18 +4,44 @@
   "description": "Three-row status bar for pi with a ten-tier tokens-per-second meter, a plugin of Cael",
   "type": "module",
   "license": "MIT",
-  "author": { "name": "ShioMisaka", "url": "https://github.com/ShioMisaka" },
-  "repository": { "type": "git", "url": "git+https://github.com/ShioMisaka/pi-cael-status-bar.git" },
+  "author": {
+    "name": "ShioMisaka",
+    "url": "https://github.com/ShioMisaka"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShioMisaka/pi-cael-status-bar.git"
+  },
   "bugs": "https://github.com/ShioMisaka/pi-cael-status-bar/issues",
   "homepage": "https://github.com/ShioMisaka/pi-cael-status-bar#readme",
-  "engines": { "node": ">=22.19.0" },
-  "keywords": ["pi-package", "pi-extension", "statusline", "footer", "tps", "pi"],
-  "files": ["index.ts", "src", "assets", "README.md", "README_zh.md", "CHANGELOG.md", "LICENSE"],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "statusline",
+    "footer",
+    "tps",
+    "pi"
+  ],
+  "files": [
+    "index.ts",
+    "assets",
+    "README.md",
+    "README_zh.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "src",
+    "schemas"
+  ],
   "scripts": {
     "check": "tsc -p tsconfig.json --noEmit",
-    "test": "node --experimental-strip-types --test \"test/**/*.test.ts\"",
+    "test": "node scripts/test.mjs",
     "lint": "biome ci .",
-    "format": "biome check --write ."
+    "format": "biome check --write .",
+    "gen": "node scripts/generate.mjs --plugin .",
+    "gen:check": "node scripts/generate.mjs --plugin . --check"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",
@@ -29,6 +55,8 @@
     "typescript": "^7.0.0"
   },
   "pi": {
-    "extensions": ["./index.ts"]
+    "extensions": [
+      "./index.ts"
+    ]
   }
 }

@@ -9,7 +9,7 @@ const pack = async () => {
 	return (JSON.parse(stdout)[0] as { files: { path: string }[] }).files.map((f) => f.path);
 };
 
-test("pack: the npm tarball carries index.ts, every src module, the docs and the assets — and nothing from test/", async () => {
+test("pack: the npm tarball carries index.ts, every src module, the schema, the docs and the assets — and nothing from test/", async () => {
 	const packed = await pack();
 	const assets = readdirSync("assets", { encoding: "utf8" })
 		.map((p) => `assets/${p}`)
@@ -32,6 +32,7 @@ test("pack: the npm tarball carries index.ts, every src module, the docs and the
 			"README.md",
 			"README_zh.md",
 			"package.json",
+			"schemas/settings.schema.json",
 			"src/core/sync-manifest.json",
 			...assets,
 		].sort(),

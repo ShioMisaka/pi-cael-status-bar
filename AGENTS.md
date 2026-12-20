@@ -16,6 +16,8 @@ Rules a fresh session needs before touching this repo. Everything here is someth
 - Stateful runtime belongs in a controller (`src/statusbar.ts` runtime, `src/status-bar/controller.ts` feature runtime), never in `index.ts` or the feature spec.
 - Comments explain *why* — the pi quirk, the bug a line prevents, the invariant a cache keys on — in full sentences, never what the code does.
 
+- The README setting table and `schemas/settings.schema.json` are generated from `STATUS_BAR_TABLE` (`npm run gen`); `npm run gen:check` fails when one drifted.
+
 ## Tests
 
 - `node:test` and `node:assert/strict`, run by `npm test`. Not Vitest, not Jest. Fake clocks are `t.mock.timers`; feature timers are the manual `Timers` of the harness.
