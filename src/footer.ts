@@ -3,15 +3,13 @@ import type { ExtensionContext, ReadonlyFooterDataProvider, Theme } from "@earen
 import type { TUI } from "@earendil-works/pi-tui";
 import { truncateToWidth } from "@earendil-works/pi-tui";
 import type { Config } from "./config.ts";
+import { cleanName, closed, type Row, renderRows, type Seg, topThinkingLevel } from "./core/index.ts";
 import type { GitReader } from "./git.ts";
 import { row1 } from "./rows/row1.ts";
 import { type AgentCounts, row2 } from "./rows/row2.ts";
 import { row3 } from "./rows/row3.ts";
 import type { RunState } from "./rows/state.ts";
-import { closed, type Row, renderRows, type Seg } from "./segments.ts";
 import type { SessStats } from "./session.ts";
-import { cleanName } from "./text.ts";
-import { topThinkingLevel } from "./thinking.ts";
 import type { ToolState } from "./tools.ts";
 import type { Tps } from "./tps/index.ts";
 
@@ -35,7 +33,7 @@ export interface FooterInput {
 	spin: number;
 	/** What pi-subagents has reported live for this session; only the part the session's entries do not carry yet reaches Σ. */
 	agentTokens: number;
-	/** Background subagents and workflows as attention tracks them; row 2 lists them after the tool groups. */
+	/** Background subagents and workflows as the agent tracker counts them; row 2 lists them after the tool groups. */
 	agents: AgentCounts;
 	/** Lazy session stats reader (cached at the entry); called inside the try block so a host read error degrades cleanly. */
 	sess: () => SessStats | null;

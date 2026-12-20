@@ -1,7 +1,6 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { type Color, visibleWidth } from "@earendil-works/pi-tui";
-import { NF } from "../text.ts";
-import { blockStyle, powerline, tokenColor } from "../theme.ts";
+import { blockStyle, NF, powerline, tokenColor } from "../core/index.ts";
 import type { TpsView } from "./measure.ts";
 import { sparkline } from "./sparkline.ts";
 import { tierColor, tierOf, tpsNum } from "./tiers.ts";

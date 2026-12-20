@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { backgroundAnsi, parseColor, visibleWidth } from "@earendil-works/pi-tui";
-import { tonal } from "../../src/theme.ts";
+import { tonal } from "../../src/core/index.ts";
 import { TIERS, type TpsMeterOptions, type TpsView, tpsMeter } from "../../src/tps/index.ts";
 import { cellsOf } from "../support/cells.ts";
 import { realTheme } from "../support/realTheme.ts";

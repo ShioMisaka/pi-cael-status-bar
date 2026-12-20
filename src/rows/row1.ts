@@ -2,11 +2,22 @@ import { basename } from "node:path";
 import type { Theme, ThemeAppearance, ThemeColor } from "@earendil-works/pi-coding-agent";
 import { type Color, parseColor } from "@earendil-works/pi-tui";
 import type { Config, TpsStatsSetting } from "../config.ts";
+import {
+	type Brush,
+	bar,
+	blockStyle,
+	ICONS,
+	type Piece,
+	PRI,
+	powerline,
+	type Row,
+	rainbow,
+	type Seg,
+	seg,
+	type ThinkingLevel,
+	tokenColor,
+} from "../core/index.ts";
 import type { GitStatus } from "../git.ts";
-import { PRI, type Row, type Seg, seg } from "../segments.ts";
-import { bar, ICONS } from "../text.ts";
-import { type Brush, blockStyle, type Piece, powerline, tokenColor } from "../theme.ts";
-import { rainbow, type ThinkingLevel } from "../thinking.ts";
 import { type TpsMeterOptions, type TpsMeterRender, type TpsStatKey, type TpsView, tpsMeter } from "../tps/index.ts";
 
 // ── Row 1: identity ──────────────────────────────────────────────────────────

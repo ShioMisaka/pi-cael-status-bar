@@ -1,6 +1,6 @@
 import type { Theme, ThemeAppearance } from "@earendil-works/pi-coding-agent";
 import { type Color, foregroundAnsi, mixColors, parseColor } from "@earendil-works/pi-tui";
-import { FG_END } from "../theme.ts";
+import { FG_END } from "../core/index.ts";
 
 // ── Speed tiers ──────────────────────────────────────────────────────────────
 

@@ -1,6 +1,5 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
-import { PRI, type Seg, seg } from "./segments.ts";
-import { fmtDuration, type Icons } from "./text.ts";
+import { fmtDuration, type Icons, PRI, type Seg, seg } from "./core/index.ts";
 
 // ── Row 2: this run's tools ──────────────────────────────────────────────────
 

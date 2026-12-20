@@ -44,8 +44,6 @@ export class PrismCard implements Component, Focusable {
 		};
 		const label = (name: string, rest: string) => frame(` ${th.fg("muted", name.padEnd(8))}${rest}`);
 		const onOff = (b: boolean) => th.fg(b ? "success" : "error", b ? "on" : "off");
-		// "compact" is an active mode rather than a disabled state, so only the off value paints like every other row's off.
-		const toolsMode = (mode: "compact" | "off") => (mode === "off" ? th.fg("error", mode) : mode);
 		const lines = [
 			th.fg("borderMuted", `╭${"─".repeat(inner)}╮`),
 			frame(` ${th.fg("accent", th.bold("prism"))}`),
@@ -64,30 +62,6 @@ export class PrismCard implements Component, Focusable {
 				"tps",
 				`${onOff(this.cfg.tps.enabled)} · sparkline ${this.cfg.tps.sparkline} · stats ${this.cfg.tps.stats}`,
 			),
-			label(
-				"attn",
-				this.cfg.attention.enabled
-					? `${onOff(true)} · sound ${
-							!this.cfg.attention.sound
-								? "off"
-								: this.cfg.attention.volume === 0
-									? "muted"
-									: `${this.cfg.attention.volume}%`
-						} · title ${this.cfg.attention.title ? "on" : "off"}`
-					: onOff(false),
-			),
-			label(
-				"enhance",
-				// An empty model means "whatever the session has selected right now", matching the enhance flow's resolution.
-				this.cfg.enhance.enabled
-					? `${onOff(true)} · ${this.cfg.enhance.model || "current"} · ${this.cfg.enhance.thinking} · ${
-							this.cfg.enhance.context.enabled
-								? `ctx ${this.cfg.enhance.context.turns}/${this.cfg.enhance.context.maxChars}`
-								: "ctx off"
-						}`
-					: onOff(false),
-			),
-			label("display", `tools ${toolsMode(this.cfg.display.tools)} · thinking ${onOff(this.cfg.display.thinking)}`),
 			frame(""),
 			frame(` ${th.fg("muted", "Speed tiers")}`),
 		];

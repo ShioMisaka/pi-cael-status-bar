@@ -1,8 +1,8 @@
 name: CI
 
 on:
+  # every branch: a milestone's branch is pushed before it is merged into main
   push:
-    branches: [main]
   pull_request:
 
 # Read-only token: this workflow only runs the toolchain and tests.
@@ -11,12 +11,14 @@ permissions:
 
 jobs:
   check:
-    name: typecheck + test (Node ${{ matrix.node }})
-    runs-on: ubuntu-latest
+    name: typecheck + test (Node ${{ matrix.node }} on ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # engines: >=22.19.0; 22 is the oldest supported line, 24 the current LTS.
+        # engines: >=22.19.0; 22 is the oldest line, 24 the current LTS.
+        # N2 wants all three platforms.
+        os: [ubuntu-latest, macos-latest, windows-latest]
         node: [22, 24]
     steps:
       # v7.0.1

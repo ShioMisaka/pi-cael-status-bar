@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ICONS } from "../src/text.ts";
+import { ICONS } from "../src/core/index.ts";
 import { newToolState, toolSeg } from "../src/tools.ts";
 import { plainSeg, toolFixture } from "./support/fixtures.ts";
 import { paint, T } from "./support/theme.ts";

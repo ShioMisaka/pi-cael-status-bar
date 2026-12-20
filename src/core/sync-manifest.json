@@ -1,0 +1,142 @@
+{
+  "source": "ShioMisaka/pi-cael",
+  "coreVersion": "0.1.0",
+  "files": [
+    {
+      "path": "agents.ts",
+      "sha256": "03ed6fcc176c51090fda341f1f96cdf4a2ec8ba2bbe3677ea03b20f822f74362"
+    },
+    {
+      "path": "feature/host.ts",
+      "sha256": "7a5d0abbc4c7b000a720b8f112761abebe5b4da4d4ae39625f09b3214d765119"
+    },
+    {
+      "path": "feature/index.ts",
+      "sha256": "1f09708597feb8ebb4f5904ece6c99d3ccbc7db904f389e277f00a489b9a9c47"
+    },
+    {
+      "path": "feature/types.ts",
+      "sha256": "b70ff770fe43ce83f39068414466e07abda0ce754fd5a94e6932b1b86403244d"
+    },
+    {
+      "path": "host/entry-guard.ts",
+      "sha256": "23d3f35f4ebf99ab2a322e230dcb52bd585e2ec2da167863b2a52496098076ba"
+    },
+    {
+      "path": "host/index.ts",
+      "sha256": "7237889816d8d2cf634b22cf97d2b5c6ecdac81087acd7d1298420714789208a"
+    },
+    {
+      "path": "host/language.ts",
+      "sha256": "386c9bde5492743fe3eee927f55abb523b8a4372c942fc98c18e6c48f9150724"
+    },
+    {
+      "path": "host/notifier.ts",
+      "sha256": "5d858b0f0ab591f434ec5ae83ed1ce93ccda283e2d663a5daaac1f57265b16c6"
+    },
+    {
+      "path": "i18n/index.ts",
+      "sha256": "f95eaf0264bf1af226d63602b941789d209ba01ecbaea2a3088c70759a1280b4"
+    },
+    {
+      "path": "i18n/lang.ts",
+      "sha256": "05c045a846be6402f95fb302edc8d72b78e8283f25035744e30f69c3f3ccbc59"
+    },
+    {
+      "path": "i18n/messages-host.ts",
+      "sha256": "4d891da5feadb346e9c53db90b3931df0a60ed230f27a24e3b74d5d6948ff727"
+    },
+    {
+      "path": "i18n/messages-settings.ts",
+      "sha256": "e4a90dcf15fd3be77404fb206d17f5751f6b416b2045bc4993c79d11f89973fe"
+    },
+    {
+      "path": "index.ts",
+      "sha256": "0a2c24fb0e8aeca595ded0131a7218848046188339ada874e561aaf5255ffeb2"
+    },
+    {
+      "path": "protocol/bus.ts",
+      "sha256": "c65e3020552dd77b3985380486cbab464f815bc11641f8dbd4f2e963fb1446ac"
+    },
+    {
+      "path": "protocol/contract.ts",
+      "sha256": "9d0082f3a2c2e27343cd5f424cab09ea36cc4d09e359cd5929fb506c213b37c7"
+    },
+    {
+      "path": "protocol/decode.ts",
+      "sha256": "a92c2805150c82244d293853fa2a92ee9f7cd9e6475854fb02b7020d61b983c6"
+    },
+    {
+      "path": "protocol/index.ts",
+      "sha256": "1552d77f30bf2f666529f98e1581da14c373b20446b1d8b08f1aed03885aa29e"
+    },
+    {
+      "path": "segments.ts",
+      "sha256": "e531b9f6829b9c7a4060e3e46653c51cba02b897ba44a6756e762d7c195652db"
+    },
+    {
+      "path": "settings/defs.ts",
+      "sha256": "cec9ed936fa6b9633632d5a98b2a5ed64981ffcb8833317bf7c6dbbf0f35db01"
+    },
+    {
+      "path": "settings/index.ts",
+      "sha256": "40f21d8c638aa4256bcf138c8511195ed1d6acbffc145620132e22257b87d808"
+    },
+    {
+      "path": "settings/layers.ts",
+      "sha256": "3f937a490d9591f5f2a6a2f02d3c8fb808d38a0e34bb5587e2ac798abbc6f0b4"
+    },
+    {
+      "path": "settings/paths.ts",
+      "sha256": "70d087ea86a06c7b93f010bb1b74d682ecd1200034bd191cd9cf53b6c69e6c98"
+    },
+    {
+      "path": "settings/read.ts",
+      "sha256": "b06ef2a7da62dd84080bfd4dea30070e4c83278083e103a5ffe9aa0f617f7076"
+    },
+    {
+      "path": "settings/resolve.ts",
+      "sha256": "3b52bf1a74f28457afe56ee8a36b76713545507ace630875b9c5d153308d2b4b"
+    },
+    {
+      "path": "settings/validate.ts",
+      "sha256": "3376f5761073cc69fcd5e3ef142b7f95aaabb592fe7a74ce3e2cb0e4ee6adbc5"
+    },
+    {
+      "path": "store/index.ts",
+      "sha256": "b52bb0b222ae51fe1cc891ebd8577804875ce0205b31fb812253d6a17611aa17"
+    },
+    {
+      "path": "store/json-file.ts",
+      "sha256": "424ea3e2b2629cab7db7f8439b5ab7400634b3978b12965b5b5486e94408a20c"
+    },
+    {
+      "path": "store/lock.ts",
+      "sha256": "0dd81737646b38e0946db0a1adccf1c1c88bc07e1cf45ddfcadbfceb3a37474b"
+    },
+    {
+      "path": "store/settings-store.ts",
+      "sha256": "ac1102700e92684753bf6300627619d0040fd4030d3942f46312246dd6c4b41e"
+    },
+    {
+      "path": "text.ts",
+      "sha256": "545b264e9596421779e0692afc8010e23e197080ac88079cf510c8918ee81b50"
+    },
+    {
+      "path": "theme.ts",
+      "sha256": "f2640e8e0ddbeeae80bee891323ba6badacc3f0f66ae7c382eefce706c4c4c58"
+    },
+    {
+      "path": "thinking.ts",
+      "sha256": "818d6640bff4b8dda8796bf616e173425e7d1d7c90a7a99a9891b0b61e5b2870"
+    },
+    {
+      "path": "timers.ts",
+      "sha256": "73b79770328577bc9f5c8932b0a53e983f42c5e84aa4c1e22082b54a7baeaf3e"
+    },
+    {
+      "path": "version.ts",
+      "sha256": "179ac809ba95404e862303a9bdf96ba7c08677dd988035b82ee6f56855409110"
+    }
+  ]
+}

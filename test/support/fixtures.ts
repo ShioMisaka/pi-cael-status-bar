@@ -1,8 +1,7 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { type Config, DEFAULTS } from "../../src/config.ts";
+import { fit, type Row, type Seg, type ThinkingLevel } from "../../src/core/index.ts";
 import { row1 } from "../../src/rows/row1.ts";
-import { fit, type Row, type Seg } from "../../src/segments.ts";
-import type { ThinkingLevel } from "../../src/thinking.ts";
 import { newToolState, type ToolState } from "../../src/tools.ts";
 import type { TpsView } from "../../src/tps/index.ts";
 import { plain, T } from "./theme.ts";

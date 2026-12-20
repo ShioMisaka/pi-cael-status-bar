@@ -149,11 +149,11 @@ test("wiring: a run drives rows, timers and status end to end", (t: TestContext)
 	h.fire("tool_execution_start", { toolCallId: "t1", toolName: "bash" });
 	assert.equal(rowWith(h.rows(), /bash/), `${LEAD}${TOOLS}  ◐ bash 0.0s`);
 	assert.equal(rowWith(h.rows(), /turns/), `${LEAD}${RUN}  ◐ 3.0s · turns 2`);
-	// Streaming: a 200 ms spinner timer joins the 1 s one and asks for repaints; the second 200 ms timer is the tool row's animation tick (bash is in flight).
+	// Streaming: a 200 ms spinner timer joins the 1 s one and asks for repaints.
 	h.fire("message_start", { message: { role: "assistant" } });
 	assert.deepEqual(
 		[...h.intervals.values()].map((i) => i.ms),
-		[GIT_POLL_MS, 1000, 200, 200],
+		[GIT_POLL_MS, 1000, 200],
 	);
 	t.mock.timers.tick(1000);
 	h.fire("message_update", {
@@ -172,7 +172,7 @@ test("wiring: a run drives rows, timers and status end to end", (t: TestContext)
 	h.fire("message_end", { message: { role: "assistant", usage: { output: 100 } } });
 	assert.deepEqual(
 		[...h.intervals.values()].map((i) => i.ms),
-		[GIT_POLL_MS, 1000, 200],
+		[GIT_POLL_MS, 1000],
 	);
 	assert.equal(rowWith(h.rows(), /μ/), withTps(`${ARROW_L} ⣿ ···········▄  50 tps · μ  50 · p95  50 `));
 	assert.equal(rowStarting(h.rows(), `${LEAD}${RUN}`), `${LEAD}${RUN}  ◐ 6.0s · turns 2`);
@@ -230,7 +230,7 @@ test("wiring: /prism reload re-reads settings; unknown arguments print usage; no
 	await h.prism()("on", h.ctx);
 	assert.ok(h.footer());
 	await h.prism()("bogus", h.ctx);
-	assert.deepEqual(h.toasts.at(-1), ["Usage: /prism [on|off|reload|attention ...|enhance [status]]", "info"]);
+	assert.deepEqual(h.toasts.at(-1), ["Usage: /prism [on|off|reload]", "info"]);
 	h.ctx.mode = "rpc";
 	await h.prism()("", h.ctx);
 	assert.deepEqual(h.toasts.at(-1), ["piPrism requires terminal mode", "info"]);
@@ -453,7 +453,7 @@ test("wiring: bare /prism opens the info card as an overlay, with the speed line
 	assert.deepEqual(h.customCalls[0]!.options, { overlay: true });
 	const card = h.customCalls[0]!.component;
 	assert.ok(card instanceof PrismCard, "the factory yields the card");
-	assert.ok(card.render(80).map(plain)[23]!.startsWith("│ now     no samples yet"));
+	assert.ok(card.render(80).map(plain)[20]!.startsWith("│ now     no samples yet"));
 	// One sample (400 chars ≈ 100 tokens in 1 s) before the card opens: the line quotes it.
 	h.fire("agent_start");
 	stream(h, t);
@@ -461,7 +461,7 @@ test("wiring: bare /prism opens the info card as an overlay, with the speed line
 	endMessage(h, 100);
 	await h.prism()("", h.ctx);
 	const second = h.customCalls[1]!.component as PrismCard;
-	assert.ok(second.render(80).map(plain)[23]!.startsWith("│ now     last 100 · μ 100 · p95 100"));
+	assert.ok(second.render(80).map(plain)[20]!.startsWith("│ now     last 100 · μ 100 · p95 100"));
 });
 
 test("wiring: a footer tick that arrives late marks a stall, and the message whose first delta lands after it is not sampled", (t: TestContext) => {
@@ -517,7 +517,7 @@ test("wiring: Σ adds what subagents spent live, minus whatever the session's en
 	h.fire("session_start");
 	assert.equal(sigma(), "170", "a new session starts from the entries alone");
 });
-test("wiring: row 2 lists the subagents and workflows attention tracks, across runs, until they finish or are disposed", () => {
+test("wiring: row 2 lists the subagents and workflows the agent tracker follows, across runs, until they finish or are disposed", () => {
 	const h = harness();
 	h.fire("session_start");
 	assert.equal(h.rows().length, 2, "no tools, no agents: row 2 is empty");

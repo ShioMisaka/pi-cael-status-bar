@@ -1,7 +1,6 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import type { Config } from "../config.ts";
-import { PRI, type Seg, seg } from "../segments.ts";
-import { ICONS } from "../text.ts";
+import { ICONS, PRI, type Seg, seg } from "../core/index.ts";
 import { type ToolState, toolSeg } from "../tools.ts";
 
 // ── Row 2 ─────────────────────────────────────────────────────────────────────

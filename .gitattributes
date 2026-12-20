@@ -1,0 +1,4 @@
+# Every text file keeps LF in the working tree on every platform. Git for Windows would otherwise check out
+# CRLF (its core.autocrlf defaults to true), and the formatter, the sync manifest's hashes and the tests
+# are all defined over LF.
+* text=auto eol=lf

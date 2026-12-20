@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { DEFAULTS } from "../../src/config.ts";
+import { fit } from "../../src/core/index.ts";
 import { row3 } from "../../src/rows/row3.ts";
 import { newRun, type RunState } from "../../src/rows/state.ts";
-import { fit } from "../../src/segments.ts";
 import type { SessStats } from "../../src/session.ts";
 import { paint, plain, RUN, T, TOK, TOOLS, UP } from "../support/theme.ts";
 

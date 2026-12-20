@@ -24,5 +24,7 @@
 		"indentWidth": 3,
 		"lineWidth": 120
 	},
-	"files": { "includes": ["index.ts", "src/**/*.ts", "test/**/*.ts", "!node_modules"] }
+	// `src/core/**` is the verbatim copy from pi-cael: its formatting and linting belong to the source repository,
+	// so the formatter must never touch it or the sync manifest's hashes stop matching (test/core-sync.test.ts).
+	"files": { "includes": ["index.ts", "src/**/*.ts", "!src/core", "test/**/*.ts", "!node_modules"] }
 }

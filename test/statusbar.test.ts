@@ -3,8 +3,8 @@ import { test } from "node:test";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
 import { DEFAULTS } from "../src/config.ts";
+import type { TimerHandle, Timers } from "../src/core/index.ts";
 import { createStatusbar } from "../src/statusbar.ts";
-import type { TimerHandle, Timers } from "../src/timers.ts";
 import { T } from "./support/theme.ts";
 
 test("statusbar: a stale footer's dispose leaves the newer footer's host and poll timer alone", () => {

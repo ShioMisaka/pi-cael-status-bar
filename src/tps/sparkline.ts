@@ -1,6 +1,6 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { type Color, colorToHex } from "@earendil-works/pi-tui";
-import { blockBrush, plainBrush } from "../theme.ts";
+import { blockBrush, plainBrush } from "../core/index.ts";
 import { paintTps } from "./tiers.ts";
 
 // ── TPS rendering ────────────────────────────────────────────────────────────────────

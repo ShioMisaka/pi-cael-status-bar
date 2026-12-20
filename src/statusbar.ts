@@ -4,14 +4,12 @@
 
 import type { ExtensionContext, ReadonlyFooterDataProvider, Theme } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
-import type { AgentTracker } from "./agents.ts";
 import type { Config } from "./config.ts";
+import { type AgentTracker, cleanName, type TimerHandle, type Timers } from "./core/index.ts";
 import { type FooterHost, footerLines } from "./footer.ts";
 import { GIT_POLL_MS, type GitRunner, gitReader } from "./git.ts";
 import { newRun } from "./rows/state.ts";
 import { type SessStats, sessionStats, subagentTokens } from "./session.ts";
-import { cleanName } from "./text.ts";
-import type { TimerHandle, Timers } from "./timers.ts";
 import { newToolState } from "./tools.ts";
 import { fmtTps, Tps } from "./tps/index.ts";
 

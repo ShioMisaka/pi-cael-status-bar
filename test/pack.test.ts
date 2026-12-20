@@ -23,9 +23,18 @@ test("pack: the npm tarball carries index.ts, every src module, the docs and the
 	];
 	for (const f of onDisk) assert.ok(packed.includes(f), `${f} is packed`);
 	assert.ok(!packed.some((p) => p.startsWith("test/")));
+	// The sync manifest ships with the core copy it vouches for, so the tarball's provenance stays auditable.
 	assert.deepEqual(
 		packed.filter((p) => !p.endsWith(".ts")).sort(),
-		["CHANGELOG.md", "LICENSE", "README.md", "README_zh.md", "package.json", ...assets].sort(),
+		[
+			"CHANGELOG.md",
+			"LICENSE",
+			"README.md",
+			"README_zh.md",
+			"package.json",
+			"src/core/sync-manifest.json",
+			...assets,
+		].sort(),
 	);
 });
 

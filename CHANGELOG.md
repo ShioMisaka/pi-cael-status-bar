@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Removed
+
+- Prompt enhance, compact tool rows and attention alerts: they moved to Cael (the panel and its components), so this package is the status bar only.
+- `/prism enhance`, `/prism attention` and the `Alt+E` shortcut went with them; `/prism` keeps `on` / `off` / `reload` and the info card.
+
 ### Fixed
 
 - The tps stall guard tracks each heartbeat timer separately, so a late 1 s tick can no longer mask a blocked 200 ms tick and let a compressed sample into the history.
