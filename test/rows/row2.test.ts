@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
-import { DEFAULTS } from "../../src/config.ts";
 import { fit } from "../../src/core/index.ts";
 import { row2 } from "../../src/rows/row2.ts";
+import { DEFAULTS } from "../../src/status-bar/index.ts";
 import { newToolState } from "../../src/tools.ts";
 import { toolFixture } from "../support/fixtures.ts";
 import { plain, T } from "../support/theme.ts";

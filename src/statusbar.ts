@@ -4,21 +4,20 @@
 
 import type { ExtensionContext, ReadonlyFooterDataProvider, Theme } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
-import type { Config } from "./config.ts";
 import { type AgentTracker, cleanName, type TimerHandle, type Timers } from "./core/index.ts";
 import { type FooterHost, footerLines } from "./footer.ts";
 import { GIT_POLL_MS, type GitRunner, gitReader } from "./git.ts";
 import { newRun } from "./rows/state.ts";
 import { type SessStats, sessionStats, subagentTokens } from "./session.ts";
+import type { StatusBarConfig } from "./status-bar/index.ts";
 import { newToolState } from "./tools.ts";
 import { fmtTps, Tps } from "./tps/index.ts";
 
+/** Injectable side-effect boundaries: clocks, git child processes and the background-agent tracker. The config and context reads come in separately, so the runtime stays decoupled from where its callers keep them. */
 export interface StatusbarDeps {
 	timers: Timers;
 	git: GitRunner;
 	agents: AgentTracker;
-	getCtx: () => ExtensionContext | undefined;
-	getConfig: () => Config;
 }
 
 export interface StatusbarController {
@@ -37,7 +36,12 @@ export interface StatusbarController {
 	onSubagentsUsage(data: unknown): void;
 }
 
-export function createStatusbar(deps: StatusbarDeps): StatusbarController {
+export function createStatusbar(
+	deps: StatusbarDeps & {
+		getCtx: () => ExtensionContext | undefined;
+		getConfig: () => StatusBarConfig;
+	},
+): StatusbarController {
 	const { timers, git, agents, getCtx, getConfig } = deps;
 	const run = newRun();
 	const tools = newToolState();
@@ -47,7 +51,7 @@ export function createStatusbar(deps: StatusbarDeps): StatusbarController {
 	let slow: TimerHandle | undefined;
 	let fast: TimerHandle | undefined;
 	let spin = 0;
-	// pi-subagents' live reports for this session; `reset()` starts a new session from its entries alone, `/prism reload` keeps the count running.
+	// pi-subagents' live reports for this session; `reset()` starts a new session from its entries alone, a reload keeps the count running.
 	let agentTokens = 0;
 
 	const repaint = (): void => host?.tui.requestRender();

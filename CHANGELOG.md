@@ -2,10 +2,20 @@
 
 ## [Unreleased]
 
+### Added
+
+- The `/cael:status-bar` command with subcommands `on | off | reload | migrate`, argument completion for them, and the info card when it is called with no argument.
+- Settings under `cael.statusBar.*`, declared in one table with both threshold pairs (`context.warn ≤ context.danger`, `cache.ok ≤ cache.good`) as constraints. The old `piPrism.*` keys are still read wherever the new key is unset, and `/cael:status-bar migrate` copies them per file — the user file always, the project file only when the project is trusted — keeping the old keys.
+- A startup notice while a legacy `piPrism.*` value is still in effect, pointing at `/cael:status-bar migrate`. It stays silent when a Cael panel answers on the bus, because the panel sends its own notice pointing at `/cael` then.
+
+### Changed
+
+- `/cael:status-bar on` and `off` write `cael.statusBar.enabled` to the user settings file and apply at once; they used to flip a session-only flag that a restart forgot. When a trusted project file keeps the effective value against what was just saved, the notice names that file.
+
 ### Removed
 
 - Prompt enhance, compact tool rows and attention alerts: they moved to Cael (the panel and its components), so this package is the status bar only.
-- `/prism enhance`, `/prism attention` and the `Alt+E` shortcut went with them; `/prism` keeps `on` / `off` / `reload` and the info card.
+- `/prism enhance`, `/prism attention` and the `Alt+E` shortcut went with them; `/prism` itself is replaced by `/cael:status-bar` (see Added).
 
 ### Fixed
 

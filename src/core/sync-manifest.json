@@ -52,7 +52,7 @@
     },
     {
       "path": "index.ts",
-      "sha256": "0a2c24fb0e8aeca595ded0131a7218848046188339ada874e561aaf5255ffeb2"
+      "sha256": "c7a671ae258d1e4f90ea32a8cfdfa1b1267c6cfcbc702572064fb05a6a6db076"
     },
     {
       "path": "protocol/bus.ts",
@@ -80,11 +80,15 @@
     },
     {
       "path": "settings/index.ts",
-      "sha256": "40f21d8c638aa4256bcf138c8511195ed1d6acbffc145620132e22257b87d808"
+      "sha256": "3acfb280e68dcc159002b0d4d3017b5e1956b1ef0a1c0c52f7993634e84adb08"
     },
     {
       "path": "settings/layers.ts",
       "sha256": "3f937a490d9591f5f2a6a2f02d3c8fb808d38a0e34bb5587e2ac798abbc6f0b4"
+    },
+    {
+      "path": "settings/legacy.ts",
+      "sha256": "02a56316a21e58ec88f154b6641b1305777d55a247898325bc4844741a78080f"
     },
     {
       "path": "settings/paths.ts",

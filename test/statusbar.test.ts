@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
-import { DEFAULTS } from "../src/config.ts";
 import type { TimerHandle, Timers } from "../src/core/index.ts";
+import { DEFAULTS } from "../src/status-bar/index.ts";
 import { createStatusbar } from "../src/statusbar.ts";
 import { T } from "./support/theme.ts";
 

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { backgroundAnsi, rgbColor, visibleWidth } from "@earendil-works/pi-tui";
-import { DEFAULTS } from "../src/config.ts";
 import { renderRows, type ThinkingLevel } from "../src/core/index.ts";
 import { row1 } from "../src/rows/row1.ts";
+import { DEFAULTS } from "../src/status-bar/index.ts";
 import { blocksOf, coveredCells } from "./support/cells.ts";
 import { PLAIN, row1In, row1Segs, w1 } from "./support/fixtures.ts";
 import { realTheme } from "./support/realTheme.ts";

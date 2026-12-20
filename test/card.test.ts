@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Component, visibleWidth } from "@earendil-works/pi-tui";
 import { PrismCard } from "../src/card.ts";
-import { DEFAULTS } from "../src/config.ts";
+import { DEFAULTS } from "../src/status-bar/index.ts";
 import { plain, T } from "./support/theme.ts";
 
 test("PrismCard: fixed-width framed card with config summary, ten tier rows, stats line; any key closes", () => {
@@ -18,7 +18,7 @@ test("PrismCard: fixed-width framed card with config summary, ten tier rows, sta
 	assert.equal(card.width, 46);
 	assert.ok(lines.every((l) => visibleWidth(l) === card.width));
 	const text = lines.map(plain);
-	assert.ok(text[1]!.includes("prism"));
+	assert.ok(text[1]!.includes("status bar"));
 	assert.ok(lines[10]!.includes("\x1b[38;2;255;107;87m██\x1b[39m"), "tier swatch carries its real tier color");
 	assert.ok(text[3]!.includes("enabled on") && text[3]!.includes("icons nerd · blocks"));
 	assert.ok(text[4]!.includes("warn 50 · danger 80 · bar 10"));

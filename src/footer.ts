@@ -2,7 +2,6 @@ import { homedir } from "node:os";
 import type { ExtensionContext, ReadonlyFooterDataProvider, Theme } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
 import { truncateToWidth } from "@earendil-works/pi-tui";
-import type { Config } from "./config.ts";
 import { cleanName, closed, type Row, renderRows, type Seg, topThinkingLevel } from "./core/index.ts";
 import type { GitReader } from "./git.ts";
 import { row1 } from "./rows/row1.ts";
@@ -10,6 +9,7 @@ import { type AgentCounts, row2 } from "./rows/row2.ts";
 import { row3 } from "./rows/row3.ts";
 import type { RunState } from "./rows/state.ts";
 import type { SessStats } from "./session.ts";
+import type { StatusBarConfig } from "./status-bar/index.ts";
 import type { ToolState } from "./tools.ts";
 import type { Tps } from "./tps/index.ts";
 
@@ -25,7 +25,7 @@ export interface FooterHost {
 export interface FooterInput {
 	ctx: ExtensionContext;
 	host: FooterHost;
-	cfg: Config;
+	cfg: StatusBarConfig;
 	run: RunState;
 	tools: ToolState;
 	tps: Tps;
@@ -78,6 +78,6 @@ export function footerLines(width: number, d: FooterInput, now: number): string[
 	} catch (error) {
 		// A footer must never take the editor down with it: one readable line beats a throwing render.
 		const message = cleanName(error instanceof Error ? error.message : String(error));
-		return closed(truncateToWidth(`prism: render failed (${message})`, Math.max(0, width), "…"));
+		return closed(truncateToWidth(`status bar: render failed (${message})`, Math.max(0, width), "…"));
 	}
 }

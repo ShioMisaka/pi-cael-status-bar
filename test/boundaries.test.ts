@@ -146,3 +146,17 @@ test("layers: the store may import settings at runtime, settings' runtime reach 
 		"the store holds the runtime edge and reaches settings only through src/core/settings/index.ts",
 	);
 });
+
+test("layers: the entry imports only the core facade, the version constants and its own subsystem", () => {
+	// The entry file is what pi evaluates while loading the package, so what it pulls in decides how
+	// much can break before the guard even runs (F3). The feature itself comes up through the dynamic
+	// import inside `start`, and the subsystem is reached through its facade like any other importer's.
+	const allowed = new Set(["./src/core/index.ts", "./src/status-bar/index.ts", "./src/version.ts"]);
+	for (const spec of specifiersOf("index.ts")) {
+		assert.ok(allowed.has(spec), `index.ts imports "${spec}": the entry stays the guard and its own table`);
+	}
+	assert.ok(
+		specifiersOf("index.ts").includes("./src/status-bar/index.ts"),
+		"the entry carries the table and the title the guard answers queries with",
+	);
+});

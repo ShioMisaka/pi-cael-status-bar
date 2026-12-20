@@ -1,7 +1,7 @@
 import type { Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
-import type { Config } from "../config.ts";
 import { fmtDuration, fmtTokens, ICONS, PRI, type Seg, safeFg, seg } from "../core/index.ts";
 import type { SessStats } from "../session.ts";
+import type { StatusBarConfig } from "../status-bar/index.ts";
 import type { RunState } from "./state.ts";
 
 // ── Row 3: runtime ────────────────────────────────────────────────────────────
@@ -9,7 +9,7 @@ import type { RunState } from "./state.ts";
 /** Runtime: status + elapsed, cache hit, turns, session duration, session tools, session tokens. */
 export function row3(
 	d: { run: RunState; cacheHit: number | null; sess: SessStats | null },
-	cfg: Config,
+	cfg: StatusBarConfig,
 	theme: Theme,
 	now: number,
 ): Seg[] {

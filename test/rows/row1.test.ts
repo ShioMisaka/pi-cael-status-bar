@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { backgroundAnsi, rgbColor, visibleWidth } from "@earendil-works/pi-tui";
-import { type Config, DEFAULTS } from "../../src/config.ts";
 import { fit, plainBrush, rainbow, renderRows, type Seg, type ThinkingLevel } from "../../src/core/index.ts";
 import type { GitStatus } from "../../src/git.ts";
 import { gitStatusText, row1 } from "../../src/rows/row1.ts";
+import { DEFAULTS, type StatusBarConfig } from "../../src/status-bar/index.ts";
 import type { TpsView } from "../../src/tps/index.ts";
 import { blocksOf, cellsOf, coveredCells } from "../support/cells.ts";
 import { PLAIN, row1In, row1Row, row1Segs, row1Text, w1 } from "../support/fixtures.ts";
@@ -389,7 +389,8 @@ test("row1 blocks: streaming changes only the spinner and the last cell — the 
 });
 
 test("row1: config maps to the meter's options as it did on row 3", () => {
-	const right = (cfg: Config, theme: Theme = T): string => plain(row1Row(row1In, cfg, theme, tps1).right[0]!.text);
+	const right = (cfg: StatusBarConfig, theme: Theme = T): string =>
+		plain(row1Row(row1In, cfg, theme, tps1).right[0]!.text);
 	assert.equal(
 		right({ ...DEFAULTS, tps: { enabled: true, sparkline: 12, stats: "mu" } }),
 		`${ARROW_L} ⣿ ·········▁▄█  45 tps · μ  94 `,

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { DEFAULTS } from "../src/config.ts";
 import { type FooterHost, type FooterInput, footerLines } from "../src/footer.ts";
 import type { GitReader } from "../src/git.ts";
 import { newRun } from "../src/rows/state.ts";
+import { DEFAULTS } from "../src/status-bar/index.ts";
 import { newToolState } from "../src/tools.ts";
 import { Tps } from "../src/tps/index.ts";
 import { plain, RUN, T } from "./support/theme.ts";

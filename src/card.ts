@@ -1,9 +1,9 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { type Component, type Focusable, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
-import type { Config } from "./config.ts";
+import type { StatusBarConfig } from "./status-bar/index.ts";
 import { paintTps, TIERS, tpsNum } from "./tps/index.ts";
 
-// ── /prism overlay ───────────────────────────────────────────────────────
+// ── the status bar card ───────────────────────────────────────────────────────
 
 /** Read-only info card shown through `ctx.ui.custom(…, { overlay: true })`; any key closes it. */
 export class PrismCard implements Component, Focusable {
@@ -11,12 +11,12 @@ export class PrismCard implements Component, Focusable {
 	focused = false;
 
 	// Explicit fields, not parameter properties: `erasableSyntaxOnly` (and Node's type stripping) reject them.
-	private readonly cfg: Config;
+	private readonly cfg: StatusBarConfig;
 	private readonly theme: Theme;
 	private readonly nowLine: string;
 	private readonly done: () => void;
 
-	constructor(cfg: Config, theme: Theme, nowLine: string, done: () => void) {
+	constructor(cfg: StatusBarConfig, theme: Theme, nowLine: string, done: () => void) {
 		this.cfg = cfg;
 		this.theme = theme;
 		this.nowLine = nowLine;
@@ -46,7 +46,7 @@ export class PrismCard implements Component, Focusable {
 		const onOff = (b: boolean) => th.fg(b ? "success" : "error", b ? "on" : "off");
 		const lines = [
 			th.fg("borderMuted", `╭${"─".repeat(inner)}╮`),
-			frame(` ${th.fg("accent", th.bold("prism"))}`),
+			frame(` ${th.fg("accent", th.bold("status bar"))}`),
 			frame(""),
 			label(
 				"enabled",

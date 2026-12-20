@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { type TestContext, test } from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
-import { PRISM_VERSION } from "../index.ts";
 import { PrismCard } from "../src/card.ts";
 import { GIT_POLL_MS } from "../src/git.ts";
+import { PLUGIN_VERSION } from "../src/version.ts";
 import { blocksOf, cellsOf, coveredCells } from "./support/cells.ts";
 import { harness, LEAD, rowStarting, rowWith } from "./support/harness.ts";
 import { ARROW, ARROW_L, CTX, DIR, GIT, MODEL, plain, RUN, TOOLS, USERS } from "./support/theme.ts";
@@ -27,9 +27,9 @@ const ROW1 = ` ${MODEL}  no-model ${ARROW} ${CTX} █░░░░░░░░░
 const withTps = (block: string): string =>
 	`${ROW1}${" ".repeat(300 - visibleWidth(ROW1) - visibleWidth(block))}${block}`;
 
-test("version: PRISM_VERSION is the package version", () => {
+test("version: PLUGIN_VERSION is the package version", () => {
 	const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
-	assert.equal(PRISM_VERSION, pkg.version);
+	assert.equal(PLUGIN_VERSION, pkg.version);
 });
 
 // ── Extension entry: the event → state → render contract ─────────────────────
@@ -79,7 +79,7 @@ test("wiring: session_start loads settings, reports their warnings once and inst
 	h.fire("session_start");
 	assert.equal(h.footer(), undefined);
 	assert.equal(h.toasts.length, 1);
-	assert.ok(h.toasts[0]![0]!.includes("piPrism.context.warn") && h.toasts[0]![1] === "warning");
+	assert.ok(h.toasts[0]![0]!.includes(`"context.warn" must be a whole number`) && h.toasts[0]![1] === "warning");
 	h.ctx.mode = "tui";
 	h.fire("session_start");
 	assert.ok(h.footer());
@@ -126,9 +126,9 @@ test("wiring: a throwing host read degrades to one line instead of failing the r
 		throw new Error("boom\n\u202E");
 	};
 	// The message is flattened to one clean line, narrows with the terminal, and closes like any other row.
-	assert.deepEqual(h.rows().map(plain), ["prism: render failed (boom)"]);
+	assert.deepEqual(h.rows().map(plain), ["status bar: render failed (boom)"]);
 	const narrow = h.footer()!.render(12);
-	assert.deepEqual(narrow.map(plain), ["prism: rend…"]);
+	assert.deepEqual(narrow.map(plain), ["status bar:…"]);
 	assert.ok(narrow[0]!.endsWith("\x1b[0m"));
 	assert.deepEqual(h.footer()!.render(0), []);
 });
@@ -198,42 +198,56 @@ test("wiring: a run drives rows, timers and status end to end", (t: TestContext)
 	assert.equal(rowWith(h.rows(), /μ/), withTps(`${ARROW_L} ⣿ ···········▄  50 tps · μ  50 · p95  50 `));
 });
 
-test("wiring: timers resume after a mid-run /prism off then on", async () => {
+test("wiring: off then on rebuilds the bar from a clean slate; the next run drives its timers again", async () => {
 	const h = harness();
 	h.fire("session_start");
 	h.fire("agent_start");
 	h.fire("message_start", { message: { role: "assistant" } });
-	await h.prism()("off", h.ctx);
-	assert.equal(h.intervals.size, 0);
-	assert.equal(h.footer(), undefined);
-	await h.prism()("on", h.ctx);
 	assert.deepEqual(
 		[...h.intervals.values()].map((i) => i.ms),
 		[GIT_POLL_MS, 1000, 200],
 	);
+	await h.command()("off", h.ctx);
+	assert.equal(h.intervals.size, 0);
+	assert.equal(h.footer(), undefined);
+	await h.command()("on", h.ctx);
 	assert.ok(h.footer());
+	// The toggle persists now, so `on` brings a fresh runtime: the mid-run timers do not resume, and
+	// the next run in flight starts them again.
+	assert.deepEqual(
+		[...h.intervals.values()].map((i) => i.ms),
+		[GIT_POLL_MS],
+	);
+	h.fire("agent_start");
+	assert.deepEqual(
+		[...h.intervals.values()].map((i) => i.ms),
+		[GIT_POLL_MS, 1000],
+	);
 });
 
-test("wiring: /prism reload re-reads settings; unknown arguments print usage; non-tui modes refuse", async () => {
-	let settings: unknown = { piPrism: { style: "plain" } };
-	const h = harness(() => settings);
+test("wiring: reload re-reads the files; on writes over a legacy off; unknown arguments print usage; the card refuses non-tui modes", async () => {
+	const h = harness();
+	h.writeUser({ piPrism: { style: "plain" } });
 	h.fire("session_start");
 	assert.ok(!h.rows()[0]!.includes("\x1b[48;"));
-	settings = { piPrism: { style: "blocks", tps: { sparkline: 8 } } };
-	await h.prism()("reload", h.ctx);
+	h.writeUser({ piPrism: { style: "blocks", tps: { sparkline: 8 } } });
+	await h.command()("reload", h.ctx);
 	assert.ok(h.rows()[0]!.includes("\x1b[48;"));
-	assert.deepEqual(h.toasts.at(-1), ["prism reloaded", "info"]);
-	settings = { piPrism: { enabled: false, tps: { stats: "avg" } } };
-	await h.prism()("reload", h.ctx);
+	assert.deepEqual(h.toasts.at(-1), ["cael: Settings reloaded.", "info"]);
+	// An apply's issues are never toasted — the panel shows them inline — so the invalid value speaks
+	// at the session start that read it, not at the reload.
+	h.writeUser({ piPrism: { enabled: false, tps: { stats: "avg" } } });
+	h.fire("session_start");
+	assert.ok(h.toasts.some(([text]) => text.includes(`"tps.stats" must be one of "both", "mu", "p95", "none"`)));
 	assert.equal(h.footer(), undefined);
-	assert.ok(h.toasts.at(-1)![0]!.includes("piPrism.tps.stats"));
-	await h.prism()("on", h.ctx);
+	// `on` persists over the legacy off: the user key wins over the legacy one in the same scope.
+	await h.command()("on", h.ctx);
 	assert.ok(h.footer());
-	await h.prism()("bogus", h.ctx);
-	assert.deepEqual(h.toasts.at(-1), ["Usage: /prism [on|off|reload]", "info"]);
+	await h.command()("bogus", h.ctx);
+	assert.deepEqual(h.toasts.at(-1), ["cael: Usage: /cael:status-bar [on | off | reload | migrate]", "info"]);
 	h.ctx.mode = "rpc";
-	await h.prism()("", h.ctx);
-	assert.deepEqual(h.toasts.at(-1), ["piPrism requires terminal mode", "info"]);
+	await h.command()("", h.ctx);
+	assert.deepEqual(h.toasts.at(-1), ["cael: The status bar card needs terminal mode.", "info"]);
 });
 
 test("wiring: tps disabled → no spinner timer and no tps segment, while the rest of the run still shows", (t: TestContext) => {
@@ -267,8 +281,8 @@ test("wiring: the working-tree status is read in the background once the footer 
 	assert.deepEqual(
 		h.gitCalls.map(([args, cwd]) => [args.join(" "), cwd]),
 		[
-			["diff --numstat HEAD", "/home/me/.pi"],
-			["ls-files --others --exclude-standard --directory --no-empty-directory -- :/", "/home/me/.pi"],
+			["diff --numstat HEAD", h.cwd],
+			["ls-files --others --exclude-standard --directory --no-empty-directory -- :/", h.cwd],
 		],
 	);
 	// The read never blocks a render: until it lands the row shows the bare branch, then repaints once.
@@ -299,7 +313,7 @@ test("wiring: the working-tree status is read in the background once the footer 
 	assert.equal(reads(), 5);
 	assert.ok(plain(h.rows()[0]!).endsWith(`${DIR} .pi ${ARROW}`));
 	// Off: the poll stops and pi's branch watcher is let go.
-	await h.prism()("off", h.ctx);
+	await h.command()("off", h.ctx);
 	assert.equal(h.branchCbs.size, 0);
 	assert.equal(h.intervals.size, 0);
 });
@@ -331,7 +345,7 @@ test("wiring: reads asked for while one is in flight coalesce into one follow-up
 	hold();
 	h.tick(GIT_POLL_MS);
 	assert.equal(reads(), 3);
-	await h.prism()("off", h.ctx);
+	await h.command()("off", h.ctx);
 	const before = h.renders.n;
 	release("");
 	await h.settle();
@@ -339,7 +353,7 @@ test("wiring: reads asked for while one is in flight coalesce into one follow-up
 	assert.equal(reads(), 3);
 });
 
-test("wiring: a read in flight across /prism off → on lands nowhere; the new footer's own read still shows", async () => {
+test("wiring: a read in flight across off → on lands nowhere; the new footer's own read still shows", async () => {
 	const h = harness(undefined, { branch: "main" });
 	let held: Promise<string | null> | undefined;
 	let release!: (out: string | null) => void;
@@ -350,24 +364,26 @@ test("wiring: a read in flight across /prism off → on lands nowhere; the new f
 	h.fire("session_start");
 	const reads = () => h.gitCalls.filter(([a]) => a[0] === "ls-files").length;
 	assert.equal(reads(), 1);
-	await h.prism()("off", h.ctx);
-	await h.prism()("on", h.ctx);
-	assert.equal(reads(), 1, "the new footer's request waits behind the read still in flight");
+	await h.command()("off", h.ctx);
+	await h.command()("on", h.ctx);
+	// `on` brings a fresh runtime with its own reader, so it reads at once instead of queueing behind
+	// the disposed footer's read.
+	assert.equal(reads(), 2, "the new footer's own read runs right away");
 	held = undefined;
 	release("9\t9\told.txt\n");
 	await h.settle();
-	assert.equal(reads(), 2, "the stale read lands nowhere and one follow-up runs for the new footer");
+	assert.equal(reads(), 2, "the stale read lands nowhere and nothing follows it");
 	await h.settle();
-	assert.ok(plain(h.rows()[0]!).endsWith(`${GIT} main (+1) ${ARROW}`));
+	assert.ok(plain(h.rows()[0]!).endsWith(`${GIT} main (+9 -9·?1) ${ARROW}`));
 });
 
-test("wiring: /prism reload mid-stream keeps the spinner timer, and the sampler keeps its history", async (t: TestContext) => {
+test("wiring: reload mid-stream keeps the spinner timer, and the sampler keeps its history", async (t: TestContext) => {
 	t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
 	const h = harness();
 	h.fire("session_start");
 	h.fire("agent_start");
 	stream(h, t);
-	await h.prism()("reload", h.ctx);
+	await h.command()("reload", h.ctx);
 	assert.deepEqual(
 		[...h.intervals.values()].map((i) => i.ms),
 		[GIT_POLL_MS, 1000, 200],
@@ -376,7 +392,7 @@ test("wiring: /prism reload mid-stream keeps the spinner timer, and the sampler 
 	t.mock.timers.tick(1000);
 	endMessage(h, 100);
 	assert.equal(rowWith(h.rows(), /μ/), withTps(`${ARROW_L} ⣿ ···········▄ 100 tps · μ 100 · p95 100 `));
-	await h.prism()("reload", h.ctx);
+	await h.command()("reload", h.ctx);
 	assert.equal(rowWith(h.rows(), /μ/), withTps(`${ARROW_L} ⣿ ···········▄ 100 tps · μ 100 · p95 100 `));
 });
 
@@ -432,7 +448,7 @@ test("wiring: a tool cut short by Esc (isError under an aborted signal) is not a
 	assert.equal(rowWith(h.rows(), /bash/), `${LEAD}${TOOLS}  ✗ bash ×1`);
 });
 
-test("wiring: session_shutdown stops the run's timers; the footer's own poll goes with the footer", () => {
+test("wiring: session_shutdown removes the footer, and every interval goes with it", () => {
 	const h = harness();
 	h.fire("session_start");
 	h.fire("agent_start");
@@ -440,15 +456,15 @@ test("wiring: session_shutdown stops the run's timers; the footer's own poll goe
 	h.fire("session_shutdown", { reason: "reload" });
 	assert.deepEqual(
 		[...h.intervals.values()].map((i) => i.ms),
-		[GIT_POLL_MS],
+		[],
 	);
 });
 
-test("wiring: bare /prism opens the info card as an overlay, with the speed line measured when it opens", async (t: TestContext) => {
+test("wiring: no argument opens the info card as an overlay, with the speed line measured when it opens", async (t: TestContext) => {
 	t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
 	const h = harness();
 	h.fire("session_start");
-	await h.prism()("", h.ctx);
+	await h.command()("", h.ctx);
 	assert.equal(h.customCalls.length, 1);
 	assert.deepEqual(h.customCalls[0]!.options, { overlay: true });
 	const card = h.customCalls[0]!.component;
@@ -459,7 +475,7 @@ test("wiring: bare /prism opens the info card as an overlay, with the speed line
 	stream(h, t);
 	t.mock.timers.tick(1000);
 	endMessage(h, 100);
-	await h.prism()("", h.ctx);
+	await h.command()("", h.ctx);
 	const second = h.customCalls[1]!.component as PrismCard;
 	assert.ok(second.render(80).map(plain)[20]!.startsWith("│ now     last 100 · μ 100 · p95 100"));
 });
@@ -489,7 +505,7 @@ test("wiring: a footer tick that arrives late marks a stall, and the message who
 	assert.match(rowWith(h.rows(), /μ/), /100 tps · μ 100 · p95 100 $/);
 });
 
-test("wiring: Σ adds what subagents spent live, minus whatever the session's entries already carry; reset clears it, /prism reload keeps it", async (t: TestContext) => {
+test("wiring: Σ adds what subagents spent live, minus whatever the session's entries already carry; reset clears it, reload keeps it", async (t: TestContext) => {
 	t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
 	const h = harness();
 	h.session.entries.push({ type: "message", message: { role: "assistant", usage: { input: 40, output: 10 } } });
@@ -512,8 +528,9 @@ test("wiring: Σ adds what subagents spent live, minus whatever the session's en
 		message: { role: "toolResult", toolName: "Agent", usage: { input: 100, output: 20 } },
 	});
 	assert.equal(sigma(), "173");
-	await h.prism()("reload", h.ctx);
+	await h.command()("reload", h.ctx);
 	assert.equal(sigma(), "173", "a reload keeps the live count");
+	h.fire("session_shutdown");
 	h.fire("session_start");
 	assert.equal(sigma(), "170", "a new session starts from the entries alone");
 });

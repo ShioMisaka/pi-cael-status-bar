@@ -1,7 +1,11 @@
 import { basename } from "node:path";
 import type { Theme, ThemeAppearance, ThemeColor } from "@earendil-works/pi-coding-agent";
 import { type Color, parseColor } from "@earendil-works/pi-tui";
-import type { Config, TpsStatsSetting } from "../config.ts";
+import type { StatusBarConfig } from "../status-bar/index.ts";
+
+/** The stats setting row 1 maps onto the meter's keys; the union comes from the table's `tps.stats` row. */
+type TpsStatsSetting = StatusBarConfig["tps"]["stats"];
+
 import {
 	type Brush,
 	bar,
@@ -26,7 +30,7 @@ import { type TpsMeterOptions, type TpsMeterRender, type TpsStatKey, type TpsVie
 const MODEL_BG = { dark: parseColor("#283447"), light: parseColor("#d0d8e5") } satisfies Record<ThemeAppearance, Color>;
 
 /** `󰆼 █░░░░░░░░░ 13.8%` → `󰆼 █░░░░ 14%` → `󰆼 14%`; icon, bar and percent share the threshold color (dim when unknown). */
-function ctxSeg(pct: number | null, cfg: Config, icon: string, piece: (tint: ThemeColor) => Piece): Seg {
+function ctxSeg(pct: number | null, cfg: StatusBarConfig, icon: string, piece: (tint: ThemeColor) => Piece): Seg {
 	const token: ThemeColor =
 		pct === null ? "dim" : pct >= cfg.context.danger ? "error" : pct >= cfg.context.warn ? "warning" : "accent";
 	const p = piece(token);
@@ -80,7 +84,7 @@ function gitSeg(
 	return git.make(`${name}${text}`, PRI.branch, text ? { fallback: () => git.make(name, PRI.branch) } : {});
 }
 
-/** The meter's stat list per `piPrism.tps.stats` setting. */
+/** The meter's stat list per the table's `tps.stats` row. */
 const STATS = {
 	both: ["mu", "p95"],
 	mu: ["mu"],
@@ -89,7 +93,7 @@ const STATS = {
 } satisfies Record<TpsStatsSetting, readonly TpsStatKey[]>;
 
 /** The tps meter as one Seg with the spec's fallback chain: full → compact (no stats) → minimal (head + rate), each level carrying the block's bg. */
-function tpsSeg(v: TpsView | null, cfg: Config, theme: Theme, spin: number): Seg | undefined {
+function tpsSeg(v: TpsView | null, cfg: StatusBarConfig, theme: Theme, spin: number): Seg | undefined {
 	if (!v) return undefined;
 	const base: TpsMeterOptions = {
 		bars: cfg.tps.sparkline,
@@ -126,7 +130,7 @@ export function row1(
 		branch: string | null;
 		status?: GitStatus | null;
 	},
-	cfg: Config,
+	cfg: StatusBarConfig,
 	theme: Theme,
 	tps: TpsView | null = null,
 	spin = 0,

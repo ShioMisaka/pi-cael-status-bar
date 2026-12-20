@@ -57,7 +57,7 @@ export {
 } from "./protocol/index.ts";
 // `closed`, `PRI`, `Row` and `renderRows` serve the status bar's three-row layout, which no Cael component needs yet;
 // they are facade names so the plugin never imports a core internal (test/boundaries.test.ts on both sides).
-export { closed, fit, PRI, renderRows, type Row, type Seg, seg } from "./segments.ts";
+export { closed, fit, PRI, type Row, renderRows, type Seg, seg } from "./segments.ts";
 export {
 	bool,
 	CAEL_ROOT,
@@ -72,6 +72,7 @@ export {
 	type Issue,
 	int,
 	LEGACY_ROOT,
+	legacyPatch,
 	mergedLayers,
 	type Origin,
 	oneOf,
@@ -126,16 +127,16 @@ export {
 	plainBrush,
 	powerline,
 	safeFg,
-	tonal,
 	tokenColor,
+	tonal,
 } from "./theme.ts";
 export {
 	lowestThinkingLevel,
-	rainbow,
 	type ReasoningCapable,
+	rainbow,
 	THINKING_LEVELS,
-	topThinkingLevel,
 	type ThinkingLevel,
+	topThinkingLevel,
 } from "./thinking.ts";
 export { SYSTEM_TIMERS, type TimerHandle, type Timers } from "./timers.ts";
 export { CORE_VERSION } from "./version.ts";
