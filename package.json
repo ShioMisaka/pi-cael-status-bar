@@ -1,6 +1,6 @@
 {
   "name": "pi-cael-status-bar",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Three-row status bar for pi with a ten-tier tokens-per-second meter, a plugin of Cael",
   "type": "module",
   "license": "MIT",

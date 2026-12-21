@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-21
+
 ### Added
 
 - The `/cael:status-bar` command with subcommands `on | off | reload | migrate`, argument completion for them, and the info card when it is called with no argument.
@@ -11,7 +13,6 @@
 ### Changed
 
 - Both READMEs describe the status bar alone, with a generated settings table and the old `piPrism.*` keys beside it, and `schemas/settings.schema.json` wraps pi's own settings schema with this package's keys.
-
 - `/cael:status-bar on` and `off` write `cael.statusBar.enabled` to the user settings file and apply at once; they used to flip a session-only flag that a restart forgot. When a trusted project file keeps the effective value against what was just saved, the notice names that file.
 
 ### Removed
@@ -22,7 +23,6 @@
 ### Fixed
 
 - The tps stall guard tracks each heartbeat timer separately, so a late 1 s tick can no longer mask a blocked 200 ms tick and let a compressed sample into the history.
-- Compact tool rows flatten and strip ANSI/control characters from tool arguments and error notes, and a narrow row no longer loses its sticky right-aligned segment.
 - The `/prism` card renders nothing below two columns instead of overflowing, and tier swatches derive their sample speeds from the tier table.
 - A filesystem root as the working directory shows `/` in row 1 and the tab title instead of an empty segment.
 - Synthesized chime cache directories under the system temp directory are created and validated component by component (owner-only, rejecting symlinks); an unsafe cache falls back to the terminal bell.
