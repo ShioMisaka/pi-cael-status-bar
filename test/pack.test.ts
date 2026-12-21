@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { promisify } from "node:util";
 
 const pack = async () => {
-	const { stdout } = await promisify(execFile)("npm", ["pack", "--dry-run", "--json"], { encoding: "utf8" });
+	// Windows' npm is a `.cmd` shim, which Node refuses to execFile directly, so the command goes through a shell there.
+	const { stdout } =
+		process.platform === "win32"
+			? spawnSync("npm pack --dry-run --json", { encoding: "utf8", shell: true })
+			: spawnSync("npm", ["pack", "--dry-run", "--json"], { encoding: "utf8" });
 	return (JSON.parse(stdout)[0] as { files: { path: string }[] }).files.map((f) => f.path);
 };
 
