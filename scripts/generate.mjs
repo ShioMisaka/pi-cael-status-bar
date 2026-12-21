@@ -9,6 +9,7 @@
 // Node strips the types of the .ts table modules itself; nothing here needs a build step.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const args = process.argv.slice(2);
@@ -85,7 +86,8 @@ function caelSchema(tables) {
 
 async function loadTables() {
 	if (PLUGIN !== undefined) {
-		const mod = await import(path.join(PLUGIN, "src/status-bar/settings.ts"));
+		// By file URL: a bare absolute path is not a valid module specifier on Windows.
+		const mod = await import(pathToFileURL(path.join(PLUGIN, "src/status-bar/settings.ts")).href);
 		return { tables: [mod.STATUS_BAR_TABLE], plugin: true };
 	}
 	const [enhance, display, attention, panel, catalog] = await Promise.all([

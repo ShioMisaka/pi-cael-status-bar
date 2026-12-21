@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { sep } from "node:path";
 import { test } from "node:test";
 
 const pack = async () => {
@@ -19,9 +20,10 @@ test("pack: the npm tarball carries index.ts, every src module, the schema, the 
 		.sort();
 	const onDisk = [
 		"index.ts",
+		// readdirSync separates directories with the platform's own separator, while a tarball entry always uses `/`.
 		...readdirSync("src", { recursive: true, encoding: "utf8" })
 			.filter((p) => p.endsWith(".ts"))
-			.map((p) => `src/${p}`),
+			.map((p) => `src/${p.split(sep).join("/")}`),
 		...assets,
 	];
 	for (const f of onDisk) assert.ok(packed.includes(f), `${f} is packed`);
